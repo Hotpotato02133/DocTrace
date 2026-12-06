@@ -35,7 +35,7 @@ class TestSettings:
         cfg = Settings(_env_file=None)  # type: ignore[call-arg]
         assert cfg.app_name == "DocTrace"
         assert cfg.app_tagline == "Answers you can verify."
-        assert cfg.gemini_model == "gemini-2.5-flash"
+        assert cfg.gemini_model == "gemini-3.5-flash-lite"
         assert cfg.embedding_model == "BAAI/bge-small-en-v1.5"
         assert cfg.reranker_model == "ms-marco-MiniLM-L-12-v2"
         assert cfg.chunk_size == 800

@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     HF_HOME=/app/.cache/huggingface \
+    HF_HUB_DISABLE_XET=1 \
     FASTEMBED_CACHE_PATH=/app/.cache/fastembed \
     FLASHRANK_CACHE_DIR=/app/.cache/flashrank \
     STREAMLIT_SERVER_PORT=7860 \

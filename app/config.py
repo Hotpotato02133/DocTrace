@@ -211,7 +211,7 @@ class Settings(BaseSettings):
     @property
     def bm25_index_path(self) -> Path:
         """Absolute path to the serialized BM25 index file."""
-        return self.resolved_data_dir / "bm25_index.pkl"
+        return self.resolved_data_dir / "bm25_index.json"
 
     @computed_field  # type: ignore[prop-decorator]
     @property

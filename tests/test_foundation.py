@@ -78,7 +78,7 @@ class TestSettings:
         assert cfg.resolved_data_dir.is_dir()
         assert cfg.chroma_db_path.is_dir()
         assert cfg.doc_registry_db_path.name == "doc_registry.db"
-        assert cfg.bm25_index_path.name == "bm25_index.pkl"
+        assert cfg.bm25_index_path.name == "bm25_index.json"
 
     def test_brand_logo_assets_exist(self) -> None:
         assert settings.logo_light_path.is_file()

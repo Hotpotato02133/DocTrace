@@ -1,0 +1,32 @@
+# =============================================================================
+# DocTrace — Lightweight CPU-Only Dependencies ($0 Cloud LLM Mode)
+# Verified free of PyTorch / CUDA bloat (ONNX CPU inference only).
+# =============================================================================
+
+# Cloud LLM (Google AI Studio / Gemini API)
+google-genai==3.7.0
+
+# Lightweight Local CPU Embeddings & Reranking (ONNX)
+fastembed==0.9.1
+flashrank==0.2.10
+
+# Vector & Sparse Hybrid Retrieval
+chromadb==1.5.9
+rank-bm25==0.2.2
+
+# Document Parsing (PDF, DOCX, TXT, MD)
+PyMuPDF==2.2
+python-docx==1.2.0
+
+# Configuration, Validation & Resilience
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+tenacity==9.1.4
+
+# Interactive Frontend UI & Assets
+streamlit==1.68.0
+Pillow==13.0.0
+
+# Testing
+pytest==9.2.0

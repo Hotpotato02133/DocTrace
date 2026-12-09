@@ -136,6 +136,9 @@ class TestLoggingConfig:
     def test_redact_secrets_helper(self) -> None:
         text = "Authorization=Bearer_super_secret_token"
         assert "super_secret_token" not in redact_secrets(text)
+        aq_key = "AQ.Ab8RN6FakeTestKey1234567890abcdefXYZ"
+        assert aq_key not in redact_secrets(f"Using key {aq_key}")
+        assert "[REDACTED_API_KEY]" in redact_secrets(f"Using key {aq_key}")
 
     def test_setup_logging_idempotent(self) -> None:
         setup_logging("INFO")

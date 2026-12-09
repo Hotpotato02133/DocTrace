@@ -18,7 +18,7 @@ from app.config import settings
 
 # Patterns for secrets that must never appear in logs (e.g., Google AI Studio API keys)
 _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"AIza[0-9A-Za-z_\-]{20,}"),
+    re.compile(r"(?:AIza|AQ\.)[0-9A-Za-z_.\-]{20,}"),
     re.compile(r"(?i)(api[_-]?key|authorization|bearer|token)\s*[:=]\s*['\"]?([^\s,'\"\}]+)"),
 )
 

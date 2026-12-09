@@ -120,14 +120,21 @@ def setup_logging(level: str | None = None) -> logging.Logger:
     resolved_level_name = (level or settings.log_level).upper()
     resolved_level = getattr(logging, resolved_level_name, logging.INFO)
 
-    handler = logging.StreamHandler(stream=sys.stdout)
-    handler.setFormatter(JSONFormatter())
-    handler.setLevel(resolved_level)
-
     root_logger = logging.getLogger()
-    root_logger.handlers.clear()
-    root_logger.addHandler(handler)
-    root_logger.setLevel(resolved_level)
+    if (
+        len(root_logger.handlers) == 1
+        and isinstance(root_logger.handlers[0], logging.StreamHandler)
+        and isinstance(root_logger.handlers[0].formatter, JSONFormatter)
+    ):
+        root_logger.handlers[0].setLevel(resolved_level)
+        root_logger.setLevel(resolved_level)
+    else:
+        handler = logging.StreamHandler(stream=sys.stdout)
+        handler.setFormatter(JSONFormatter())
+        handler.setLevel(resolved_level)
+        root_logger.handlers.clear()
+        root_logger.addHandler(handler)
+        root_logger.setLevel(resolved_level)
 
     # Quiet noisy third-party loggers in normal operation
     for noisy_logger in ("httpx", "httpcore", "urllib3", "chromadb", "onnxruntime"):

@@ -11,6 +11,7 @@ from __future__ import annotations
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import streamlit as st
@@ -23,16 +24,13 @@ if _PROJECT_ROOT not in sys.path:
 
 from app.config import settings
 from app.core.logging_config import get_logger, setup_logging
-from app.core.security import SessionRateLimiter
-from app.generation.llm_client import GeminiClient
-from app.ingestion.chunker import RecursiveCharacterChunker
-from app.ingestion.pipeline import DocumentRegistry, IngestionPipeline
-from app.retrieval.bm25_store import BM25Store
-from app.retrieval.hybrid_search import HybridSearchEngine
-from app.retrieval.query_rewriter import QueryRewriter
-from app.retrieval.vector_store import ChromaVectorStore
-from app.ui.chat_interface import render_chat_interface
-from app.ui.sidebar import render_sidebar
+
+if TYPE_CHECKING:
+    from app.core.security import SessionRateLimiter
+    from app.generation.llm_client import GeminiClient
+    from app.ingestion.pipeline import IngestionPipeline
+    from app.retrieval.hybrid_search import HybridSearchEngine
+    from app.retrieval.query_rewriter import QueryRewriter
 
 setup_logging()
 logger = get_logger("main")
@@ -99,6 +97,12 @@ def get_app_services(data_dir_override: str | None = None) -> AppServices:
     import app.generation.llm_client as llm_mod
     import app.retrieval.embeddings as emb_mod
     import app.retrieval.hybrid_search as hs_mod
+    from app.core.security import SessionRateLimiter
+    from app.ingestion.chunker import RecursiveCharacterChunker
+    from app.ingestion.pipeline import DocumentRegistry, IngestionPipeline
+    from app.retrieval.bm25_store import BM25Store
+    from app.retrieval.query_rewriter import QueryRewriter
+    from app.retrieval.vector_store import ChromaVectorStore
 
     active_cfg = cfg_mod.settings
     if data_dir_override:
@@ -128,7 +132,7 @@ def get_app_services(data_dir_override: str | None = None) -> AppServices:
         chunker=chunker,
         cfg=active_cfg,
     )
-    search_engine = HybridSearchEngine(
+    search_engine = hs_mod.HybridSearchEngine(
         vector_store=vector_store,
         bm25_store=bm25_store,
         embedding_service=embedding_service,
@@ -433,6 +437,21 @@ def main() -> None:
 
     _apply_theme_css(dark_mode=st.session_state["dark_mode"])
 
+    # Emit a header slot immediately so Streamlit clears the pre-load skeleton right away
+    header_slot = st.empty()
+    header_slot.markdown(
+        f'<div style="display:flex; align-items:center; justify-content:space-between; '
+        f'flex-wrap:wrap; gap:0.5rem; margin-bottom:0.25rem;">'
+        f'<div><span style="font-size:1.85rem; font-weight:700;">{settings.app_name}</span> '
+        f'<span class="doctrace-muted" style="font-size:1rem;">— {settings.app_tagline}</span></div>'
+        f'<span class="doctrace-badge">Loading Workspace...</span>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    from app.ui.chat_interface import render_chat_interface
+    from app.ui.sidebar import render_sidebar
+
     services = get_app_services(st.session_state.get("data_dir_override"))
     selected_doc_ids = render_sidebar(
         pipeline=services.pipeline,
@@ -448,7 +467,7 @@ def main() -> None:
         else f"Searching all {doc_count} doc(s)"
     )
 
-    st.markdown(
+    header_slot.markdown(
         f'<div style="display:flex; align-items:center; justify-content:space-between; '
         f'flex-wrap:wrap; gap:0.5rem; margin-bottom:0.25rem;">'
         f'<div><span style="font-size:1.85rem; font-weight:700;">{settings.app_name}</span> '

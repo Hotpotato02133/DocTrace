@@ -1,0 +1,29 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+
+# Virtual Environments & Git
+.venv/
+venv/
+ENV/
+env/
+.git/
+.gitignore
+
+# Local Persistent Data & Logs
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Tests, Caches & Dev Docs
+tests/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+docTrace-logo.png
+doctrace_production_rag_blueprint.md

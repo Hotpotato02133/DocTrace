@@ -1,3 +1,13 @@
+---
+title: DocTrace
+emoji: 🔎
+colorFrom: indigo
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 <p align="center">
   <img src="assets/logo_light.png" alt="DocTrace Logo" width="320" />
 </p>
@@ -17,7 +27,7 @@
 ### Key Capabilities
 
 - **Zero Hallucination Tolerance:** Strict XML-delimited grounding prompts and citation validation against retrieved chunk metadata.
-- **$0 Cloud-First Architecture:** Powered by Google AI Studio (`gemini-2.5-flash`) for cloud inference and lightweight ONNX CPU models (`fastembed` + `flashrank`) locally — no GPU or PyTorch required.
+- **$0 Cloud-First Architecture:** Powered by Google AI Studio (`gemini-3.5-flash-lite`) for cloud inference and lightweight ONNX CPU models (`fastembed` + `flashrank`) locally — no GPU or PyTorch required.
 - **Hybrid Search + Reranking:** Combines ChromaDB dense vector search and BM25 sparse keyword search via Reciprocal Rank Fusion (RRF), followed by `ms-marco-MiniLM-L-12-v2` ONNX reranking.
 - **Defense-in-Depth Security:** File allowlisting & magic-byte validation, filename sanitization, SHA-256 deduplication, prompt-injection delimiters, per-session rate limiting, and secret-redacted JSON logging.
 
@@ -97,7 +107,7 @@ doctrace/
 
 | Layer | Technology |
 | :--- | :--- |
-| **Cloud LLM** | Google AI Studio (`gemini-2.5-flash`) via `google-genai` |
+| **Cloud LLM** | Google AI Studio (`gemini-3.5-flash-lite`) via `google-genai` |
 | **Embeddings** | `fastembed` (`BAAI/bge-small-en-v1.5`, ONNX CPU) |
 | **Reranker** | `flashrank` (`ms-marco-MiniLM-L-12-v2`, ONNX CPU) |
 | **Vector Store** | ChromaDB (persistent local disk) |

@@ -12,6 +12,7 @@ class TestDeploymentArtifacts:
 
     def test_dockerfile_follows_security_and_cpu_warmup_requirements(self) -> None:
         dockerfile = (PROJECT_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        assert "FROM node:20-alpine AS frontend-build" in dockerfile
         assert "FROM python:3.11-slim" in dockerfile
         assert "USER appuser" in dockerfile
         assert "EXPOSE 7860" in dockerfile
@@ -22,7 +23,10 @@ class TestDeploymentArtifacts:
         assert "FLASHRANK_CACHE_DIR=/app/.cache/flashrank" in dockerfile
         assert "BAAI/bge-small-en-v1.5" in dockerfile
         assert "ms-marco-MiniLM-L-12-v2" in dockerfile
-        assert "--server.port=7860" in dockerfile
+        assert "COPY --from=frontend-build" in dockerfile
+        assert "uvicorn" in dockerfile
+        assert "app.api.main:app" in dockerfile
+        assert "/api/health" in dockerfile
 
     def test_dockerignore_excludes_secrets_data_and_local_venvs(self) -> None:
         dockerignore = (PROJECT_ROOT / ".dockerignore").read_text(encoding="utf-8")

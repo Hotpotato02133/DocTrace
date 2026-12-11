@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-surface-light text-slate-900 dark:bg-surface-dark dark:text-slate-50;
+}
+
+.citation-pill {
+  @apply inline-block rounded-full border border-verified/40 bg-verified/10 px-2 py-0.5
+    text-xs font-semibold text-verified align-baseline cursor-pointer transition-colors;
+}
+
+.citation-pill:hover,
+.citation-pill.is-highlighted {
+  @apply bg-verified/25;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+}

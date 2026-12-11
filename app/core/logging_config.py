@@ -114,8 +114,8 @@ class JSONFormatter(logging.Formatter):
 def setup_logging(level: str | None = None) -> logging.Logger:
     """Configure root structured JSON logging for DocTrace.
 
-    Idempotent: replaces existing root handlers so Streamlit reruns do not
-    produce duplicate log entries.
+    Idempotent: replaces existing root handlers so repeated calls (e.g. across
+    test runs or a reloading dev server) do not produce duplicate log entries.
     """
     resolved_level_name = (level or settings.log_level).upper()
     resolved_level = getattr(logging, resolved_level_name, logging.INFO)

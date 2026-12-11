@@ -45,8 +45,13 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Streamlit local secrets
-.streamlit/secrets.toml
+# Frontend (React + Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Claude Code personal/local settings
+.claude/settings.local.json
 
 # IDEs & OS
 .vscode/

@@ -66,9 +66,28 @@ Update `GEMINI_API_KEY` inside `.env` (obtain one at <https://aistudio.google.co
 
 ### 3. Run the application
 
+Start the FastAPI backend:
+
 ```bash
-streamlit run app/main.py
+uvicorn app.api.main:app --reload --port 8000
 ```
+
+In a separate terminal, build and run the React frontend. For development (hot reload, proxies `/api` to the backend above):
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Then open <http://localhost:5173>. For a single-process production-style run, build the frontend first and let FastAPI serve it:
+
+```bash
+cd frontend && npm install && npm run build && cd ..
+uvicorn app.api.main:app --port 7860
+```
+
+Then open <http://localhost:7860>.
 
 ### 4. Run tests
 
@@ -84,7 +103,7 @@ pytest
 doctrace/
 ├── .env.example                 # Environment variable template
 ├── .gitignore                   # Git exclusions (.env, data/, caches)
-├── Dockerfile                   # Lean CPU container for Hugging Face Spaces
+├── Dockerfile                   # Multi-stage CPU container for Hugging Face Spaces
 ├── pyproject.toml               # Project & pytest/ruff metadata
 ├── requirements.txt             # Pinned lightweight CPU-only dependencies
 ├── assets/
@@ -92,13 +111,13 @@ doctrace/
 │   └── logo_dark.png            # DocTrace dark mode logo
 ├── app/
 │   ├── config.py                # Pydantic BaseSettings centralized config
-│   ├── main.py                  # Streamlit UI entry point
 │   ├── core/                    # Security, structured JSON logging, exceptions
 │   ├── ingestion/               # Parsers, chunker, SHA-256 ingestion pipeline
 │   ├── retrieval/               # FastEmbed, ChromaDB, BM25, RRF + FlashRank
-│   ├── generation/              # Gemini client, grounding prompts, citation verifier
-│   └── ui/                      # Sidebar document manager & chat interface
-└── tests/                       # Unit tests & automated RAG evaluation
+│   ├── generation/              # Gemini client, grounding prompts, citation verifier, RAG orchestrator
+│   └── api/                     # FastAPI app, routers, schemas, SSE chat endpoint
+├── frontend/                    # React + Vite + TypeScript + Tailwind SPA
+└── tests/                       # Unit, API integration tests & automated RAG evaluation
 ```
 
 ---
@@ -113,5 +132,6 @@ doctrace/
 | **Vector Store** | ChromaDB (persistent local disk) |
 | **Keyword Search** | `rank-bm25` |
 | **Document Parsing** | PyMuPDF (`fitz`) & `python-docx` |
-| **Frontend UI** | Streamlit |
+| **Backend API** | FastAPI + `uvicorn` (REST + Server-Sent Events) |
+| **Frontend UI** | React + Vite + TypeScript + Tailwind CSS |
 | **Hosting** | Hugging Face Spaces (Docker SDK, CPU Basic) |

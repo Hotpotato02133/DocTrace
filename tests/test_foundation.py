@@ -11,6 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings, settings
+from app.core.chat_history import ChatHistoryStore, derive_conversation_title
 from app.core.exceptions import (
     ConfigurationError,
     DocTraceError,
@@ -166,6 +167,47 @@ class TestChunkMetadataSchema:
         assert chroma_meta["chunk_index"] == 12
         assert chroma_meta["char_count"] == len("Extracted chunk content...")
         assert "text" not in chroma_meta
+
+
+class TestChatHistoryStore:
+    """Validate SQLite-backed conversation persistence in `app.core.chat_history`."""
+
+    def test_title_derivation_handles_blank_and_long_input(self) -> None:
+        assert derive_conversation_title("   ") == "New conversation"
+        long_q = "How does DocTrace handle prompt injection and citation verification in detail?"
+        title = derive_conversation_title(long_q, max_length=30)
+        assert len(title) <= 30
+        assert title.endswith("…")
+
+    def test_crud_round_trip(self, tmp_path: Path) -> None:
+        store = ChatHistoryStore(db_path=tmp_path / "chat_history.db")
+        store.append_turn(
+            "conv-1",
+            user_content="What is the upload limit?",
+            assistant_content="15 MB per file [Source: guide.txt, p. 1].",
+            sources=[
+                {
+                    "filename": "guide.txt",
+                    "page_number": 1,
+                    "chunk_id": "c1",
+                    "doc_id": "d1",
+                    "snippet": "15 MB",
+                }
+            ],
+            standalone_query="What is the upload limit?",
+        )
+        convs = store.list_conversations()
+        assert len(convs) == 1
+        assert convs[0].conversation_id == "conv-1"
+        assert convs[0].message_count == 2
+
+        msgs = store.get_messages("conv-1")
+        assert len(msgs) == 2
+        assert msgs[0]["role"] == "user"
+        assert msgs[1]["sources"][0]["filename"] == "guide.txt"
+
+        assert store.delete_conversation("conv-1") is True
+        assert store.list_conversations() == []
 
 
 class TestEnvironmentConstraints:

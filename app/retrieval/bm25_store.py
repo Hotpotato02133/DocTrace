@@ -11,6 +11,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 from pathlib import Path
 from typing import Sequence
 
@@ -48,6 +49,7 @@ class BM25Store:
     def __init__(self, *, index_path: Path | None = None) -> None:
         self.index_path: Path = index_path or settings.bm25_index_path
         self.index_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
         self._chunks: list[ChunkMetadata] = []
         self._tokenized_corpus: list[list[str]] = []
         self._bm25: BM25Okapi | None = None
@@ -110,16 +112,17 @@ class BM25Store:
         """Add or update chunks in the BM25 index and persist to disk."""
         if not chunks:
             return 0
-        incoming_ids = {chunk.chunk_id for chunk in chunks}
-        self._chunks = [c for c in self._chunks if c.chunk_id not in incoming_ids]
-        self._chunks.extend(chunks)
-        self._rebuild_index()
-        self._save()
-        logger.info(
-            "Updated BM25 index",
-            extra={"added_chunks": len(chunks), "total_chunks": len(self._chunks)},
-        )
-        return len(chunks)
+        with self._lock:
+            incoming_ids = {chunk.chunk_id for chunk in chunks}
+            self._chunks = [c for c in self._chunks if c.chunk_id not in incoming_ids]
+            self._chunks.extend(chunks)
+            self._rebuild_index()
+            self._save()
+            logger.info(
+                "Updated BM25 index",
+                extra={"added_chunks": len(chunks), "total_chunks": len(self._chunks)},
+            )
+            return len(chunks)
 
     def search(
         self,
@@ -129,25 +132,26 @@ class BM25Store:
         doc_ids: Sequence[str] | None = None,
     ) -> list[SearchResult]:
         """Return up to `top_k` highest-scoring keyword matches (score > 0)."""
-        if not self._chunks or self._bm25 is None:
-            return []
+        with self._lock:
+            if not self._chunks or self._bm25 is None:
+                return []
 
-        query_tokens = tokenize(query)
-        if not query_tokens:
-            return []
+            query_tokens = tokenize(query)
+            if not query_tokens:
+                return []
 
-        k = top_k or settings.retrieval_top_k
-        allowed_docs = set(doc_ids) if doc_ids else None
-        scores = self._bm25.get_scores(query_tokens)
+            k = top_k or settings.retrieval_top_k
+            allowed_docs = set(doc_ids) if doc_ids else None
+            scores = self._bm25.get_scores(query_tokens)
 
-        scored_hits: list[tuple[float, ChunkMetadata]] = []
-        for chunk, score in zip(self._chunks, scores):
-            numeric_score = float(score)
-            if numeric_score <= 0.0:
-                continue
-            if allowed_docs is not None and chunk.doc_id not in allowed_docs:
-                continue
-            scored_hits.append((numeric_score, chunk))
+            scored_hits: list[tuple[float, ChunkMetadata]] = []
+            for chunk, score in zip(self._chunks, scores):
+                numeric_score = float(score)
+                if numeric_score <= 0.0:
+                    continue
+                if allowed_docs is not None and chunk.doc_id not in allowed_docs:
+                    continue
+                scored_hits.append((numeric_score, chunk))
 
         scored_hits.sort(key=lambda item: item[0], reverse=True)
         return [
@@ -157,27 +161,30 @@ class BM25Store:
 
     def delete_by_doc_id(self, doc_id: str) -> int:
         """Purge all BM25 entries belonging to `doc_id` and persist to disk."""
-        before = len(self._chunks)
-        self._chunks = [c for c in self._chunks if c.doc_id != doc_id]
-        removed = before - len(self._chunks)
-        if removed > 0:
-            self._rebuild_index()
-            self._save()
-            logger.info(
-                "Deleted document entries from BM25 index",
-                extra={"doc_id": doc_id[:12], "deleted_chunks": removed},
-            )
-        return removed
+        with self._lock:
+            before = len(self._chunks)
+            self._chunks = [c for c in self._chunks if c.doc_id != doc_id]
+            removed = before - len(self._chunks)
+            if removed > 0:
+                self._rebuild_index()
+                self._save()
+                logger.info(
+                    "Deleted document entries from BM25 index",
+                    extra={"doc_id": doc_id[:12], "deleted_chunks": removed},
+                )
+            return removed
 
     def clear(self) -> None:
         """Remove all BM25 entries and remove the on-disk index file."""
-        self._chunks = []
-        self._tokenized_corpus = []
-        self._bm25 = None
-        if self.index_path.exists():
-            self.index_path.unlink(missing_ok=True)
-        logger.info("Cleared BM25 index")
+        with self._lock:
+            self._chunks = []
+            self._tokenized_corpus = []
+            self._bm25 = None
+            if self.index_path.exists():
+                self.index_path.unlink(missing_ok=True)
+            logger.info("Cleared BM25 index")
 
     def count(self) -> int:
         """Return the number of chunks currently indexed in BM25."""
-        return len(self._chunks)
+        with self._lock:
+            return len(self._chunks)

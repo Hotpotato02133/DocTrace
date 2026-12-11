@@ -26,6 +26,7 @@ from app.config import settings
 from app.core.logging_config import get_logger, setup_logging
 
 if TYPE_CHECKING:
+    from app.core.chat_history import ChatHistoryStore
     from app.core.security import SessionRateLimiter
     from app.generation.llm_client import GeminiClient
     from app.ingestion.pipeline import IngestionPipeline
@@ -89,6 +90,7 @@ class AppServices:
     query_rewriter: QueryRewriter
     llm_client: GeminiClient
     rate_limiter: SessionRateLimiter
+    chat_history_store: ChatHistoryStore
 
 
 @st.cache_resource(show_spinner="Initializing DocTrace retrieval engines...")
@@ -103,6 +105,7 @@ def get_app_services(data_dir_override: str | None = None) -> AppServices:
     import app.generation.llm_client as llm_mod
     import app.retrieval.embeddings as emb_mod
     import app.retrieval.hybrid_search as hs_mod
+    from app.core.chat_history import ChatHistoryStore
     from app.core.security import SessionRateLimiter
     from app.ingestion.chunker import RecursiveCharacterChunker
     from app.ingestion.pipeline import DocumentRegistry, IngestionPipeline
@@ -151,6 +154,9 @@ def get_app_services(data_dir_override: str | None = None) -> AppServices:
         queries_per_minute=active_cfg.rate_limit_queries_per_minute,
         uploads_per_minute=active_cfg.rate_limit_uploads_per_minute,
     )
+    chat_history_store = ChatHistoryStore(
+        db_path=active_cfg.resolved_data_dir / "chat_history.db",
+    )
     logger.info("Initialized cached DocTrace service bundle")
     return AppServices(
         pipeline=pipeline,
@@ -158,6 +164,7 @@ def get_app_services(data_dir_override: str | None = None) -> AppServices:
         query_rewriter=query_rewriter,
         llm_client=llm_client,
         rate_limiter=rate_limiter,
+        chat_history_store=chat_history_store,
     )
 
 
@@ -260,6 +267,25 @@ def build_theme_css(dark_mode: bool) -> str:
         .stButton > button[kind="primary"]:hover {{
             background-color: {p["accent_hover"]} !important;
             border-color: {p["accent_hover"]} !important;
+        }}
+        section[data-testid="stSidebar"] button[data-testid="stBaseButton-tertiary"] {{
+            color: {p["text"]} !important;
+            border-radius: 0.65rem !important;
+            justify-content: flex-start !important;
+            text-align: left !important;
+            padding: 0.35rem 0.6rem !important;
+            font-weight: 500 !important;
+        }}
+        section[data-testid="stSidebar"] button[data-testid="stBaseButton-tertiary"]:hover {{
+            background-color: {p["secondary"]} !important;
+        }}
+        .doctrace-sidebar-section {{
+            font-size: 0.74rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: {p["muted"]};
+            margin: 0.85rem 0 0.35rem 0.2rem;
         }}
         div[data-testid="stFileChip"],
         div[data-testid="stFileChipName"] {{
@@ -509,6 +535,8 @@ def main() -> None:
         st.session_state["session_id"] = str(uuid4())
     if "dark_mode" not in st.session_state:
         st.session_state["dark_mode"] = False
+    if "active_conversation_id" not in st.session_state:
+        st.session_state["active_conversation_id"] = str(uuid4())
 
     _apply_theme_css(dark_mode=st.session_state["dark_mode"])
 
@@ -532,6 +560,7 @@ def main() -> None:
         pipeline=services.pipeline,
         rate_limiter=services.rate_limiter,
         session_id=st.session_state["session_id"],
+        chat_history_store=services.chat_history_store,
     )
 
     docs = services.pipeline.list_documents()
@@ -560,6 +589,8 @@ def main() -> None:
         session_id=st.session_state["session_id"],
         has_documents=doc_count > 0,
         selected_doc_ids=selected_doc_ids,
+        chat_history_store=services.chat_history_store,
+        conversation_id=st.session_state["active_conversation_id"],
     )
 
 

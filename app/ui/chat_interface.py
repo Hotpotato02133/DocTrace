@@ -16,6 +16,7 @@ from typing import Any, Callable, Mapping, Sequence
 import streamlit as st
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.chat_history import ChatHistoryStore
 from app.core.exceptions import DocTraceError
 from app.core.logging_config import get_logger
 from app.core.security import SessionRateLimiter
@@ -269,6 +270,8 @@ def render_chat_interface(
     session_id: str,
     has_documents: bool,
     selected_doc_ids: Sequence[str] | None = None,
+    chat_history_store: ChatHistoryStore | None = None,
+    conversation_id: str | None = None,
 ) -> None:
     """Render conversation history and handle new user questions with live streaming."""
     if "messages" not in st.session_state:
@@ -349,14 +352,25 @@ def render_chat_interface(
                 standalone_query=turn.standalone_query,
                 original_question=user_question,
             )
+            serialized_sources = [s.model_dump(mode="json") for s in turn.verified_sources]
             messages.append(
                 {
                     "role": "assistant",
                     "content": turn.answer,
-                    "sources": [s.model_dump(mode="json") for s in turn.verified_sources],
+                    "sources": serialized_sources,
                     "standalone_query": turn.standalone_query,
                 }
             )
+            if chat_history_store is not None and conversation_id:
+                chat_history_store.append_turn(
+                    conversation_id,
+                    user_content=user_question,
+                    assistant_content=turn.answer,
+                    sources=serialized_sources,
+                    standalone_query=turn.standalone_query,
+                )
+                if not prior_history:
+                    st.rerun()
         except DocTraceError as exc:
             stream_placeholder.empty()
             logger.warning(

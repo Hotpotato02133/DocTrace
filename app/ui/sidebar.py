@@ -1,21 +1,22 @@
-"""Streamlit sidebar component: branding, theme toggle, uploader, and document manager.
+"""Streamlit sidebar component: Gemini-inspired navigation, sources, and chat history.
 
-Implements Blueprint §2 and §8 (Phase 4):
-- DocTrace Light/Dark mode toggle with matching logo asset (`logo_light.png` / `logo_dark.png`).
-- Multi-file drag-and-drop uploader (`.pdf`, `.docx`, `.txt`, `.md`) with per-session rate limiting.
-- Live ingestion progress bar and clean user-friendly upload status feedback.
-- Indexed document list with per-document "Delete" buttons, optional document scope filter,
-  and workspace reset controls.
+Implements:
+- Compact, well-placed DocTrace logo + Light/Dark theme toggle.
+- `New chat` button that preserves the previous conversation in SQLite history.
+- Clean `Sources` uploader and indexed document manager without visual clutter.
+- Persistent `Chats` history list to revisit or delete any past conversation.
 """
 
 from __future__ import annotations
 
 import html
 from typing import Sequence
+from uuid import uuid4
 
 import streamlit as st
 
 from app.config import settings
+from app.core.chat_history import ChatHistoryStore
 from app.core.exceptions import DocTraceError
 from app.core.logging_config import get_logger
 from app.core.security import SessionRateLimiter
@@ -105,127 +106,22 @@ def _render_upload_feedback() -> None:
             st.error(message)
 
 
-def _render_document_list(
+def _render_sources_section(
     docs: Sequence[DocumentRecord],
-    *,
-    pipeline: IngestionPipeline,
-) -> list[str] | None:
-    """Render indexed workspace documents, Delete buttons, and optional scope filter."""
-    st.subheader(f"Indexed Documents ({len(docs)})")
-
-    if not docs:
-        st.caption("No documents indexed yet. Upload files above to start researching.")
-        return None
-
-    total_bytes = sum(doc.size_bytes for doc in docs)
-    total_chunks = sum(doc.chunk_count for doc in docs)
-    usage_ratio = min(1.0, total_bytes / max(settings.max_workspace_size_bytes, 1))
-    st.caption(
-        f"Workspace: {format_file_size(total_bytes)} / "
-        f"{settings.max_workspace_size_mb} MB · {total_chunks} chunks"
-    )
-    st.progress(usage_ratio)
-
-    # Optional document scope filter for targeted cross-doc or single-doc questions
-    doc_labels = {doc.doc_id: f"{doc.filename} ({doc.page_count}p)" for doc in docs}
-    selected_ids = st.multiselect(
-        "Search scope (optional)",
-        options=[doc.doc_id for doc in docs],
-        format_func=lambda did: doc_labels.get(did, did[:8]),
-        placeholder="All indexed documents",
-        help="Leave empty to search across every uploaded document.",
-    )
-
-    for doc in docs:
-        col_info, col_del = st.columns([4, 1], vertical_alignment="center")
-        with col_info:
-            ext_badge = doc.extension.lstrip(".").upper()
-            safe_doc_name = html.escape(doc.filename)
-            st.markdown(
-                f'<div class="doctrace-doc-item">'
-                f'<div class="doctrace-doc-title" title="{safe_doc_name}">{safe_doc_name}</div>'
-                f'<div class="doctrace-doc-meta">{ext_badge} · {doc.page_count}p · '
-                f"{doc.chunk_count} chunks · {format_file_size(doc.size_bytes)}</div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-        with col_del:
-            if st.button(
-                "🗑️",
-                key=f"delete_doc_{doc.doc_id}",
-                help=f"Delete {doc.filename}",
-                width="stretch",
-            ):
-                try:
-                    pipeline.delete_document(doc.doc_id)
-                    st.session_state["upload_feedback"] = [
-                        ("info", f"Removed **{doc.filename}** from workspace.")
-                    ]
-                    st.rerun()
-                except DocTraceError as exc:
-                    st.error(exc.user_message)
-
-    st.divider()
-    if st.button("Clear All Docs", width="stretch", help="Delete all indexed documents"):
-        try:
-            pipeline.clear_workspace()
-            st.session_state["messages"] = []
-            st.session_state["upload_feedback"] = [
-                ("info", "Cleared all documents and chat history.")
-            ]
-            st.rerun()
-        except DocTraceError as exc:
-            st.error(exc.user_message)
-
-    return selected_ids if selected_ids else None
-
-
-def render_sidebar(
     *,
     pipeline: IngestionPipeline,
     rate_limiter: SessionRateLimiter,
     session_id: str,
 ) -> list[str] | None:
-    """Render the DocTrace sidebar and return optional `doc_ids` search filter."""
-    if "dark_mode" not in st.session_state:
-        st.session_state["dark_mode"] = False
-    if "uploader_nonce" not in st.session_state:
-        st.session_state["uploader_nonce"] = 0
-
-    with st.sidebar:
-        logo_path = settings.logo_dark_path if st.session_state["dark_mode"] else settings.logo_light_path
-        if logo_path.exists():
-            st.image(str(logo_path), width="stretch")
-        else:
-            st.markdown(f"## {settings.app_name}")
-
-        col_tag, col_theme = st.columns([3, 2], vertical_alignment="center")
-        with col_tag:
-            st.caption(settings.app_tagline)
-        with col_theme:
-            st.toggle("Dark", key="dark_mode", help="Switch Light / Dark theme")
-
-        if st.button(
-            "＋ New Chat",
-            width="stretch",
-            help="Start a fresh conversation while keeping your indexed documents",
-        ):
-            st.session_state["messages"] = []
-            st.session_state.pop("pending_prompt", None)
-            st.rerun()
-
-        if not settings.has_gemini_api_key:
-            st.warning(
-                "GEMINI_API_KEY is not configured. Add it in `.env` or App Secrets to ask questions."
-            )
-
-        st.divider()
-        st.subheader("Sources")
+    """Render compact Sources uploader and indexed document manager."""
+    label = f"Sources ({len(docs)})" if docs else "Sources"
+    with st.expander(label, expanded=not docs):
         allowed_types = [ext.lstrip(".") for ext in settings.allowed_extensions]
         uploaded_files = st.file_uploader(
-            "Drag and drop files",
+            "Upload sources",
             type=allowed_types,
             accept_multiple_files=True,
+            label_visibility="collapsed",
             key=f"doctrace_uploader_{st.session_state['uploader_nonce']}",
             help=(
                 f"Supported: {', '.join(settings.allowed_extensions)} · "
@@ -251,15 +147,161 @@ def render_sidebar(
                 st.rerun()
 
         _render_upload_feedback()
-        st.divider()
+
+        if not docs:
+            return None
+
+        total_bytes = sum(doc.size_bytes for doc in docs)
+        st.caption(
+            f"{format_file_size(total_bytes)} / {settings.max_workspace_size_mb} MB used"
+        )
+
+        doc_labels = {doc.doc_id: f"{doc.filename} ({doc.page_count}p)" for doc in docs}
+        selected_ids = st.multiselect(
+            "Filter scope",
+            options=[doc.doc_id for doc in docs],
+            format_func=lambda did: doc_labels.get(did, did[:8]),
+            placeholder="All sources",
+            label_visibility="collapsed",
+        )
+
+        for doc in docs:
+            col_info, col_del = st.columns([4, 1], vertical_alignment="center")
+            with col_info:
+                ext_badge = doc.extension.lstrip(".").upper()
+                safe_doc_name = html.escape(doc.filename)
+                st.markdown(
+                    f'<div class="doctrace-doc-item">'
+                    f'<div class="doctrace-doc-title" title="{safe_doc_name}">{safe_doc_name}</div>'
+                    f'<div class="doctrace-doc-meta">{ext_badge} · {doc.page_count}p · '
+                    f"{format_file_size(doc.size_bytes)}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+            with col_del:
+                if st.button(
+                    "🗑️",
+                    key=f"delete_doc_{doc.doc_id}",
+                    help=f"Delete {doc.filename}",
+                    width="stretch",
+                ):
+                    try:
+                        pipeline.delete_document(doc.doc_id)
+                        st.session_state["upload_feedback"] = [
+                            ("info", f"Removed **{doc.filename}**.")
+                        ]
+                        st.rerun()
+                    except DocTraceError as exc:
+                        st.error(exc.user_message)
+
+        if st.button("Clear all sources", width="stretch"):
+            try:
+                pipeline.clear_workspace()
+                st.session_state["upload_feedback"] = [("info", "Cleared all sources.")]
+                st.rerun()
+            except DocTraceError as exc:
+                st.error(exc.user_message)
+
+        return selected_ids if selected_ids else None
+
+
+def _render_chat_history_list(chat_history_store: ChatHistoryStore) -> None:
+    """Render persistent conversation history list in the Gemini sidebar style."""
+    conversations = chat_history_store.list_conversations()
+    if not conversations:
+        return
+
+    st.markdown('<div class="doctrace-sidebar-section">Chats</div>', unsafe_allow_html=True)
+    active_id = st.session_state.get("active_conversation_id")
+
+    for conv in conversations:
+        is_active = conv.conversation_id == active_id
+        col_chat, col_del = st.columns([5, 1], vertical_alignment="center")
+        with col_chat:
+            prefix = "▸ " if is_active else ""
+            if st.button(
+                f"{prefix}{conv.title}",
+                key=f"select_chat_{conv.conversation_id}",
+                width="stretch",
+                type="tertiary",
+                help=f"{conv.message_count} messages",
+            ):
+                st.session_state["active_conversation_id"] = conv.conversation_id
+                st.session_state["messages"] = chat_history_store.get_messages(
+                    conv.conversation_id
+                )
+                st.session_state.pop("pending_prompt", None)
+                st.rerun()
+        with col_del:
+            if st.button(
+                "✕",
+                key=f"delete_chat_{conv.conversation_id}",
+                width="stretch",
+                type="tertiary",
+                help="Delete conversation",
+            ):
+                chat_history_store.delete_conversation(conv.conversation_id)
+                if is_active:
+                    st.session_state["active_conversation_id"] = str(uuid4())
+                    st.session_state["messages"] = []
+                st.rerun()
+
+
+def render_sidebar(
+    *,
+    pipeline: IngestionPipeline,
+    rate_limiter: SessionRateLimiter,
+    session_id: str,
+    chat_history_store: ChatHistoryStore | None = None,
+) -> list[str] | None:
+    """Render the Gemini-inspired DocTrace sidebar and return optional `doc_ids` filter."""
+    if "dark_mode" not in st.session_state:
+        st.session_state["dark_mode"] = False
+    if "uploader_nonce" not in st.session_state:
+        st.session_state["uploader_nonce"] = 0
+    if "active_conversation_id" not in st.session_state:
+        st.session_state["active_conversation_id"] = str(uuid4())
+
+    with st.sidebar:
+        col_logo, col_theme = st.columns([3, 2], vertical_alignment="center")
+        with col_logo:
+            logo_path = (
+                settings.logo_dark_path
+                if st.session_state["dark_mode"]
+                else settings.logo_light_path
+            )
+            if logo_path.exists():
+                st.image(str(logo_path), width=132)
+            else:
+                st.markdown(f"**{settings.app_name}**")
+        with col_theme:
+            st.toggle("Dark", key="dark_mode", help="Switch Light / Dark mode")
+
+        if st.button(
+            "✎  New chat",
+            width="stretch",
+            type="tertiary",
+            help="Start a new chat (current conversation is saved in history)",
+        ):
+            st.session_state["active_conversation_id"] = str(uuid4())
+            st.session_state["messages"] = []
+            st.session_state.pop("pending_prompt", None)
+            st.rerun()
+
+        if not settings.has_gemini_api_key:
+            st.warning(
+                "GEMINI_API_KEY is not configured. Add it in `.env` or App Secrets."
+            )
 
         docs = pipeline.list_documents()
-        selected_doc_ids = _render_document_list(docs, pipeline=pipeline)
-
-        st.divider()
-        st.caption(
-            f"LLM: `{settings.gemini_model}` · "
-            f"Embed: `{settings.embedding_model}`"
+        selected_doc_ids = _render_sources_section(
+            docs,
+            pipeline=pipeline,
+            rate_limiter=rate_limiter,
+            session_id=session_id,
         )
+
+        if chat_history_store is not None:
+            _render_chat_history_list(chat_history_store)
 
     return selected_doc_ids

@@ -158,6 +158,19 @@ class Settings(BaseSettings):
         default=PROJECT_ROOT / "assets",
         description="Directory containing DocTrace brand assets.",
     )
+    cors_origins: list[str] = Field(
+        default_factory=lambda: [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ],
+        description="Allowed CORS origins for decoupled frontend development.",
+    )
+    serve_frontend_dist: bool = Field(
+        default=True,
+        description="Serve built React SPA static assets from `frontend/dist` when present.",
+    )
 
     @field_validator("log_level", mode="before")
     @classmethod

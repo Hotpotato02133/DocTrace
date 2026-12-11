@@ -220,7 +220,7 @@ class TestStreamlitAppSmoke:
         assert not at.exception
         assert at.session_state["dark_mode"] is True
 
-        # Ingest a sample document into the AppTest's isolated services and submit a chat query
+        # Ingest a sample document into the AppTest's isolated services and test prompt chip + chat
         app_services = main_mod.get_app_services(isolated_data_dir)
         app_services.pipeline.ingest_bytes(
             "guide.txt",
@@ -229,11 +229,28 @@ class TestStreamlitAppSmoke:
         at.run()
         assert not at.exception
         assert len(at.chat_input) == 1
-        at.chat_input[0].set_value("What is the upload limit?").run()
+
+        # Clicking a suggested prompt chip submits the query automatically
+        chip_buttons = [b for b in at.button if b.key == "suggested_prompt_0"]
+        assert len(chip_buttons) == 1
+        chip_buttons[0].click().run()
         assert not at.exception
         assert len(at.session_state["messages"]) == 2
         assert "[Source: guide.txt, p. 1]" in at.session_state["messages"][1]["content"]
         assert len(at.session_state["messages"][1]["sources"]) == 1
+
+        # Follow-up typed question via chat_input also works
+        at.chat_input[0].set_value("What is the upload limit?").run()
+        assert not at.exception
+        assert len(at.session_state["messages"]) == 4
+
+        # Clicking "+ New Chat" clears messages while keeping indexed documents
+        new_chat_btns = [b for b in at.sidebar.button if "New Chat" in b.label]
+        assert len(new_chat_btns) == 1
+        new_chat_btns[0].click().run()
+        assert not at.exception
+        assert at.session_state["messages"] == []
+        assert len(app_services.pipeline.list_documents()) == 1
         main_mod.get_app_services.clear()
 
     def test_theme_css_covers_dark_and_light_widgets(self) -> None:
@@ -247,4 +264,6 @@ class TestStreamlitAppSmoke:
         assert "stBottomBlockContainer" in dark_css
         assert "stChatInputTextArea" in dark_css
         assert "stFileUploaderDropzone" in dark_css
+        assert "doctrace-hero-title" in dark_css
+        assert "stMainBlockContainer" in dark_css
         assert "section[data-testid=\"stSidebar\"] *" not in dark_css

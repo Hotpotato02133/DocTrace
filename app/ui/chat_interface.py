@@ -35,6 +35,12 @@ from app.retrieval.query_rewriter import QueryRewriter
 
 logger = get_logger("ui.chat_interface")
 
+SUGGESTED_PROMPTS: tuple[tuple[str, str], ...] = (
+    ("Summarize key findings", "Summarize the key findings across my uploaded documents."),
+    ("Key metrics & dates", "List all important numbers, metrics, and dates mentioned."),
+    ("Compare sources", "Compare the main points and differences across my documents."),
+)
+
 
 class ChatTurnResult(BaseModel):
     """Structured output of a single DocTrace RAG conversation turn."""
@@ -172,40 +178,86 @@ def _render_assistant_message(
     render_verified_sources_drawer(parsed_sources)
 
 
-def render_welcome_banner(has_documents: bool) -> None:
-    """Display clean onboarding guidance when chat history is empty."""
+def render_welcome_banner(has_documents: bool) -> str | None:
+    """Display Gemini-style greeting and interactive prompt chips when chat is empty."""
     if has_documents:
         st.markdown(
             """
-            <div class="doctrace-card">
-                <h4 style="margin-top:0;">Workspace Ready</h4>
-                <p class="doctrace-muted" style="margin-bottom:0;">
-                    Ask a question across your indexed documents below. Every claim will be
-                    grounded in retrieved passages with clickable-style verified source pills
-                    and verbatim excerpts.
-                </p>
+            <div class="doctrace-hero">
+                <div class="doctrace-hero-title">Hello, Researcher</div>
+                <div class="doctrace-hero-subtitle">
+                    What would you like to verify in your documents today?
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-    else:
+        cols = st.columns(len(SUGGESTED_PROMPTS))
+        for idx, (label, full_prompt) in enumerate(SUGGESTED_PROMPTS):
+            with cols[idx]:
+                if st.button(
+                    f"✦ {label}",
+                    key=f"suggested_prompt_{idx}",
+                    width="stretch",
+                    help=full_prompt,
+                ):
+                    return full_prompt
+        return None
+
+    st.markdown(
+        """
+        <div class="doctrace-hero">
+            <div class="doctrace-hero-title">Meet DocTrace</div>
+            <div class="doctrace-hero-subtitle">
+                Ask complex questions across your documents. Every claim is grounded in your
+                sources with verifiable inline citations.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    c1, c2, c3 = st.columns(3)
+    with c1:
         st.markdown(
             """
-            <div class="doctrace-card">
-                <h4 style="margin-top:0;">Welcome to DocTrace</h4>
-                <p class="doctrace-muted" style="margin-bottom:0.5rem;">
-                    Upload one or more <code>.pdf</code>, <code>.docx</code>, <code>.txt</code>,
-                    or <code>.md</code> files in the sidebar to begin.
-                </p>
-                <p class="doctrace-muted" style="margin-bottom:0;">
-                    <strong>Zero Hallucination Guarantee:</strong> Answers are generated strictly
-                    from your uploaded sources, with inline <code>[Source: file, p. X]</code>
-                    citations and an expandable <strong>Verified Sources</strong> drawer.
-                </p>
+            <div class="doctrace-step-card">
+                <div class="doctrace-step-num">Step 1</div>
+                <div class="doctrace-step-title">Upload Sources</div>
+                <div class="doctrace-step-desc">
+                    Drop <code>.pdf</code>, <code>.docx</code>, <code>.txt</code>, or
+                    <code>.md</code> files in the sidebar.
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+    with c2:
+        st.markdown(
+            """
+            <div class="doctrace-step-card">
+                <div class="doctrace-step-num">Step 2</div>
+                <div class="doctrace-step-title">Hybrid Indexing</div>
+                <div class="doctrace-step-desc">
+                    Files are chunked locally with dense vectors, BM25 keywords, and ONNX reranking.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with c3:
+        st.markdown(
+            """
+            <div class="doctrace-step-card">
+                <div class="doctrace-step-num">Step 3</div>
+                <div class="doctrace-step-title">Ask &amp; Verify</div>
+                <div class="doctrace-step-desc">
+                    Inspect inline <code>[Source: file, p. X]</code> pills and verbatim snippets.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    return None
 
 
 def render_chat_interface(
@@ -224,12 +276,14 @@ def render_chat_interface(
 
     messages: list[dict[str, Any]] = st.session_state["messages"]
 
+    clicked_prompt: str | None = None
     if not messages:
-        render_welcome_banner(has_documents=has_documents)
+        clicked_prompt = render_welcome_banner(has_documents=has_documents)
     else:
         for idx, msg in enumerate(messages):
             role = msg["role"]
-            with st.chat_message(role):
+            avatar = "✨" if role == "assistant" else "👤"
+            with st.chat_message(role, avatar=avatar):
                 if role == "assistant":
                     prev_user = (
                         messages[idx - 1]["content"]
@@ -246,11 +300,13 @@ def render_chat_interface(
                     st.markdown(msg["content"])
 
     prompt_placeholder = (
-        "Ask a question about your uploaded documents..."
+        "Ask DocTrace about your documents..."
         if has_documents
         else "Upload and index at least one document in the sidebar first..."
     )
-    user_question = st.chat_input(prompt_placeholder, disabled=not has_documents)
+    typed_question = st.chat_input(prompt_placeholder, disabled=not has_documents)
+    pending_question = st.session_state.pop("pending_prompt", None)
+    user_question = typed_question or clicked_prompt or pending_question
     if not user_question or not user_question.strip():
         return
 
@@ -259,11 +315,11 @@ def render_chat_interface(
         for m in messages
     ]
 
-    with st.chat_message("user"):
+    with st.chat_message("user", avatar="👤"):
         st.markdown(user_question)
     messages.append({"role": "user", "content": user_question})
 
-    with st.chat_message("assistant"):
+    with st.chat_message("assistant", avatar="✨"):
         stream_placeholder = st.empty()
 
         def _on_delta(partial_text: str) -> None:

@@ -39,7 +39,9 @@ LIGHT_THEME: dict[str, str] = {
     "surface": "#F8FAFC",
     "card": "#FFFFFF",
     "secondary": "#F1F5F9",
-    "border": "#CBD5E1",
+    "user_bubble": "#E8EEF8",
+    "border": "#E2E8F0",
+    "input_border": "#CBD5E1",
     "text": "#0F172A",
     "muted": "#475569",
     "accent": "#6366F1",
@@ -51,6 +53,7 @@ LIGHT_THEME: dict[str, str] = {
     "btn_bg": "#FFFFFF",
     "btn_hover": "#F1F5F9",
     "placeholder": "#64748B",
+    "shadow": "0 4px 20px rgba(15, 23, 42, 0.07)",
     "color_scheme": "light",
 }
 
@@ -58,7 +61,9 @@ DARK_THEME: dict[str, str] = {
     "surface": "#0F172A",
     "card": "#1E293B",
     "secondary": "#162032",
+    "user_bubble": "#26334D",
     "border": "#334155",
+    "input_border": "#334155",
     "text": "#F8FAFC",
     "muted": "#94A3B8",
     "accent": "#6366F1",
@@ -70,6 +75,7 @@ DARK_THEME: dict[str, str] = {
     "btn_bg": "#273549",
     "btn_hover": "#334155",
     "placeholder": "#94A3B8",
+    "shadow": "0 4px 24px rgba(0, 0, 0, 0.35)",
     "color_scheme": "dark",
 }
 
@@ -167,8 +173,14 @@ def build_theme_css(dark_mode: bool) -> str:
             color: {p["text"]};
             color-scheme: {p["color_scheme"]};
         }}
+        div[data-testid="stMainBlockContainer"] {{
+            max-width: 860px;
+            margin: 0 auto;
+            padding-top: 1.25rem;
+            padding-bottom: 6.5rem;
+        }}
         header[data-testid="stHeader"] {{
-            background-color: {p["surface"]};
+            background-color: transparent;
             color: {p["text"]};
         }}
         div[data-testid="stAppToolbar"],
@@ -276,32 +288,48 @@ def build_theme_css(dark_mode: bool) -> str:
         }}
         div[data-testid="stChatMessage"],
         .stChatMessage {{
-            background-color: {p["card"]} !important;
-            border: 1px solid {p["border"]} !important;
-            border-radius: 0.75rem;
-            padding: 0.85rem 1.1rem;
+            background-color: transparent !important;
+            border: none !important;
+            border-radius: 1rem;
+            padding: 0.65rem 0.25rem;
             color: {p["text"]} !important;
+        }}
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
+            background-color: {p["user_bubble"]} !important;
+            border-radius: 1.35rem !important;
+            padding: 0.75rem 1.15rem !important;
+            margin-left: auto;
+            max-width: 85%;
         }}
         div[data-testid="stChatMessage"] p,
         div[data-testid="stChatMessage"] li {{
             color: {p["text"]};
+            line-height: 1.65;
+            font-size: 0.98rem;
         }}
         div[data-testid="stBottom"],
         div[data-testid="stBottom"] > div,
         div[data-testid="stBottomBlockContainer"] {{
-            background-color: {p["surface"]} !important;
-            border-top: 1px solid {p["border"]};
+            background: linear-gradient(180deg, transparent 0%, {p["surface"]} 28%) !important;
+            border-top: none !important;
+            padding-top: 0.65rem;
         }}
-        div[data-testid="stChatInput"],
+        div[data-testid="stChatInput"] {{
+            max-width: 820px;
+            margin: 0 auto;
+            background-color: transparent !important;
+        }}
         div[data-testid="stChatInput"] > div {{
             background-color: {p["card"]} !important;
-            border: 1px solid {p["border"]} !important;
-            border-radius: 0.75rem !important;
+            border: 1px solid {p["input_border"]} !important;
+            border-radius: 1.75rem !important;
+            box-shadow: {p["shadow"]};
+            padding: 0.2rem 0.45rem;
         }}
         div[data-testid="stChatInput"]:focus-within,
         div[data-testid="stChatInput"] > div:focus-within {{
             border-color: {p["accent"]} !important;
-            box-shadow: 0 0 0 1px {p["accent"]} !important;
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.22) !important;
         }}
         textarea[data-testid="stChatInputTextArea"] {{
             background-color: transparent !important;
@@ -315,12 +343,59 @@ def build_theme_css(dark_mode: bool) -> str:
         button[data-testid="stChatInputSubmitButton"] {{
             background-color: {p["accent"]} !important;
             color: #FFFFFF !important;
-            border-radius: 0.5rem !important;
+            border-radius: 9999px !important;
         }}
         button[data-testid="stChatInputSubmitButton"]:disabled {{
             background-color: {p["secondary"]} !important;
             color: {p["muted"]} !important;
-            opacity: 0.65 !important;
+            opacity: 0.6 !important;
+        }}
+        .doctrace-hero {{
+            text-align: center;
+            padding: 2.5rem 1rem 1.5rem 1rem;
+        }}
+        .doctrace-hero-title {{
+            font-size: 2.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, {p["accent"]} 0%, {p["verified"]} 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.4rem;
+        }}
+        .doctrace-hero-subtitle {{
+            color: {p["muted"]};
+            font-size: 1.05rem;
+            max-width: 580px;
+            margin: 0 auto 1.25rem auto;
+            line-height: 1.5;
+        }}
+        .doctrace-step-card {{
+            background-color: {p["card"]};
+            border: 1px solid {p["border"]};
+            border-radius: 1rem;
+            padding: 1rem 1.1rem;
+            height: 100%;
+        }}
+        .doctrace-step-num {{
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: {p["accent"]};
+            margin-bottom: 0.35rem;
+        }}
+        .doctrace-step-title {{
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: {p["text"]};
+            margin-bottom: 0.25rem;
+        }}
+        .doctrace-step-desc {{
+            font-size: 0.84rem;
+            color: {p["muted"]};
+            line-height: 1.45;
         }}
         div[data-testid="stExpander"] details {{
             background-color: {p["card"]} !important;

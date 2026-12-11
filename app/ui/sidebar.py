@@ -166,22 +166,16 @@ def _render_document_list(
                     st.error(exc.user_message)
 
     st.divider()
-    col_clear_ws, col_clear_chat = st.columns(2)
-    with col_clear_ws:
-        if st.button("Clear Docs", width="stretch", help="Delete all indexed documents"):
-            try:
-                pipeline.clear_workspace()
-                st.session_state["messages"] = []
-                st.session_state["upload_feedback"] = [
-                    ("info", "Cleared all documents and chat history.")
-                ]
-                st.rerun()
-            except DocTraceError as exc:
-                st.error(exc.user_message)
-    with col_clear_chat:
-        if st.button("Clear Chat", width="stretch", help="Reset conversation history"):
+    if st.button("Clear All Docs", width="stretch", help="Delete all indexed documents"):
+        try:
+            pipeline.clear_workspace()
             st.session_state["messages"] = []
+            st.session_state["upload_feedback"] = [
+                ("info", "Cleared all documents and chat history.")
+            ]
             st.rerun()
+        except DocTraceError as exc:
+            st.error(exc.user_message)
 
     return selected_ids if selected_ids else None
 
@@ -199,22 +193,34 @@ def render_sidebar(
         st.session_state["uploader_nonce"] = 0
 
     with st.sidebar:
-        dark_mode = st.toggle("Dark Mode", key="dark_mode")
-        logo_path = settings.logo_dark_path if dark_mode else settings.logo_light_path
+        logo_path = settings.logo_dark_path if st.session_state["dark_mode"] else settings.logo_light_path
         if logo_path.exists():
             st.image(str(logo_path), width="stretch")
         else:
             st.markdown(f"## {settings.app_name}")
 
-        st.caption(settings.app_tagline)
+        col_tag, col_theme = st.columns([3, 2], vertical_alignment="center")
+        with col_tag:
+            st.caption(settings.app_tagline)
+        with col_theme:
+            st.toggle("Dark", key="dark_mode", help="Switch Light / Dark theme")
+
+        if st.button(
+            "＋ New Chat",
+            width="stretch",
+            help="Start a fresh conversation while keeping your indexed documents",
+        ):
+            st.session_state["messages"] = []
+            st.session_state.pop("pending_prompt", None)
+            st.rerun()
+
         if not settings.has_gemini_api_key:
             st.warning(
-                "GEMINI_API_KEY is not configured. Add it in `.env` or Hugging Face "
-                "Spaces Secrets to ask questions."
+                "GEMINI_API_KEY is not configured. Add it in `.env` or App Secrets to ask questions."
             )
 
         st.divider()
-        st.subheader("Upload Documents")
+        st.subheader("Sources")
         allowed_types = [ext.lstrip(".") for ext in settings.allowed_extensions]
         uploaded_files = st.file_uploader(
             "Drag and drop files",

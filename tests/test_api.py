@@ -19,6 +19,7 @@ from app.api.dependencies import get_services
 from app.api.main import app
 from app.api.services import BackendServices
 from app.config import Settings
+from app.core.auth_store import AuthStore
 from app.core.chat_history import ChatHistoryStore
 from app.core.security import SessionRateLimiter
 from app.generation.prompts import REFUSAL_MESSAGE
@@ -117,6 +118,7 @@ def _build_services(
         queries_per_minute=queries_per_minute, uploads_per_minute=uploads_per_minute
     )
     chat_history_store = ChatHistoryStore(db_path=cfg.resolved_data_dir / "chat_history.db")
+    auth_store = AuthStore(db_path=cfg.resolved_data_dir / "auth.db")
 
     services = BackendServices(
         cfg=cfg,
@@ -126,19 +128,32 @@ def _build_services(
         llm_client=llm,
         rate_limiter=rate_limiter,
         chat_history_store=chat_history_store,
+        auth_store=auth_store,
     )
     return services, llm
 
 
+DEFAULT_TEST_USER = {
+    "email": "tester@example.com",
+    "password": "testpass123",
+    "display_name": "Tester",
+}
+
+
 @pytest.fixture
 def client_factory():
-    """Yield a factory that wires a given `BackendServices` bundle into the app."""
+    """Yield a factory that wires a `BackendServices` bundle into the app and signs up
+    a default user, so the returned `TestClient`'s cookie jar already carries a valid
+    session (every `/api/*` route except `/api/health` and `/api/auth/*` requires one)."""
     created_clients: list[TestClient] = []
 
-    def _make(services: BackendServices) -> TestClient:
+    def _make(services: BackendServices, *, signup: bool = True) -> TestClient:
         app.dependency_overrides[get_services] = lambda: services
         test_client = TestClient(app)
         created_clients.append(test_client)
+        if signup:
+            response = test_client.post("/api/auth/signup", json=DEFAULT_TEST_USER)
+            assert response.status_code == 200, response.text
         return test_client
 
     yield _make
@@ -301,8 +316,10 @@ class TestConversationsEndpoints:
     def test_list_get_and_delete_conversation(self, tmp_path: Path, client_factory) -> None:
         services, _ = _build_services(tmp_path)
         client = client_factory(services)
+        user_id = client.get("/api/auth/me").json()["id"]
         services.chat_history_store.append_turn(
             "conv-x",
+            user_id=user_id,
             user_content="Hello?",
             assistant_content="Hi there.",
         )

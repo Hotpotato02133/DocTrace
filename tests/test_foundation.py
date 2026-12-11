@@ -183,6 +183,7 @@ class TestChatHistoryStore:
         store = ChatHistoryStore(db_path=tmp_path / "chat_history.db")
         store.append_turn(
             "conv-1",
+            user_id="user-1",
             user_content="What is the upload limit?",
             assistant_content="15 MB per file [Source: guide.txt, p. 1].",
             sources=[
@@ -196,18 +197,20 @@ class TestChatHistoryStore:
             ],
             standalone_query="What is the upload limit?",
         )
-        convs = store.list_conversations()
+        convs = store.list_conversations("user-1")
         assert len(convs) == 1
         assert convs[0].conversation_id == "conv-1"
         assert convs[0].message_count == 2
 
-        msgs = store.get_messages("conv-1")
+        msgs = store.get_messages("conv-1", "user-1")
         assert len(msgs) == 2
         assert msgs[0]["role"] == "user"
         assert msgs[1]["sources"][0]["filename"] == "guide.txt"
 
-        assert store.delete_conversation("conv-1") is True
-        assert store.list_conversations() == []
+        assert store.get_messages("conv-1", "other-user") == []
+        assert store.delete_conversation("conv-1", "other-user") is False
+        assert store.delete_conversation("conv-1", "user-1") is True
+        assert store.list_conversations("user-1") == []
 
 
 class TestEnvironmentConstraints:

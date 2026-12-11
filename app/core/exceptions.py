@@ -59,6 +59,18 @@ class RateLimitExceededError(SecurityError):
     )
 
 
+class AuthenticationError(SecurityError):
+    """Raised on bad login credentials, or a missing/invalid/expired session."""
+
+    default_user_message = "Please sign in to continue."
+
+
+class DuplicateUserError(SecurityError):
+    """Raised when signing up with an email that is already registered."""
+
+    default_user_message = "An account with this email already exists."
+
+
 class IngestionError(DocTraceError):
     """Raised when document parsing, chunking, or indexing fails."""
 

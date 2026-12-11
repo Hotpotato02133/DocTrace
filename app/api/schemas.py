@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -9,6 +10,36 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.chat_history import ConversationSummary
 from app.generation.citation_parser import VerifiedSource
 from app.ingestion.pipeline import DocumentRecord, IngestionResult
+
+
+class SignupRequest(BaseModel):
+    """Payload for `POST /api/auth/signup`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+    display_name: str = Field(..., min_length=1, max_length=80)
+
+
+class LoginRequest(BaseModel):
+    """Payload for `POST /api/auth/login`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserPublic(BaseModel):
+    """Safe, public-facing user profile (never includes the password hash)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    email: str
+    display_name: str
+    created_at: datetime
 
 
 class HealthResponse(BaseModel):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, UploadFile
 
-from app.api.dependencies import get_services, get_session_id
+from app.api.dependencies import get_current_user, get_services
 from app.api.schemas import (
     BatchUploadResponse,
     DeleteResponse,
@@ -12,6 +12,7 @@ from app.api.schemas import (
     UploadOutcomeItem,
 )
 from app.api.services import BackendServices
+from app.core.auth_store import UserRecord
 from app.core.exceptions import FileValidationError, IngestionError, RateLimitExceededError
 from app.core.logging_config import get_logger
 
@@ -35,13 +36,13 @@ def list_documents(services: BackendServices = Depends(get_services)) -> Documen
 async def upload_documents(
     files: list[UploadFile] = File(...),
     services: BackendServices = Depends(get_services),
-    session_id: str = Depends(get_session_id),
+    current_user: UserRecord = Depends(get_current_user),
 ) -> BatchUploadResponse:
     items: list[UploadOutcomeItem] = []
     for upload in files:
         filename = upload.filename or "untitled"
         try:
-            services.rate_limiter.check_and_record(session_id, "upload")
+            services.rate_limiter.check_and_record(current_user.id, "upload")
             content = await upload.read()
             result = services.pipeline.ingest_bytes(filename, content)
             items.append(UploadOutcomeItem(filename=filename, status=result.status, result=result))

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Menu } from "lucide-react";
+import AuthScreen from "./components/AuthScreen";
 import Sidebar from "./components/Sidebar";
 import ChatView from "./components/ChatView";
 import { useChatStream } from "./hooks/useChatStream";
@@ -9,6 +10,7 @@ import type {
   ChatMessage,
   ConversationSummary,
   DocumentRecord,
+  UserPublic,
 } from "./types/api";
 
 function newConversationId(): string {
@@ -19,6 +21,20 @@ export default function App() {
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     return localStorage.getItem("doctrace-theme") === "dark";
   });
+
+  // Auth gate: `authChecked` flips once the initial `/api/auth/me` call
+  // resolves (success or 401), so we never flash the login screen while
+  // that's still in flight. `currentUser` null + checked means "show login".
+  const [currentUser, setCurrentUser] = useState<UserPublic | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    api
+      .getCurrentUser()
+      .then(setCurrentUser)
+      .catch(() => setCurrentUser(null))
+      .finally(() => setAuthChecked(true));
+  }, []);
 
   // Lifted state shared between Sidebar and ChatView. Plain useState + props
   // is enough here — a handful of shallow values with exactly two consumers
@@ -50,9 +66,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!currentUser) return;
     refreshDocuments();
     refreshConversations();
-  }, [refreshDocuments, refreshConversations]);
+  }, [currentUser, refreshDocuments, refreshConversations]);
 
   const { streamingText, isStreaming, send } = useChatStream({
     onDone: (result) => {
@@ -118,6 +135,26 @@ export default function App() {
     el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
+  const handleLogout = () => {
+    void api.logout().then(() => {
+      setCurrentUser(null);
+      setDocuments([]);
+      setConversations([]);
+      setMessages([]);
+      setDocScope(null);
+      setHighlightedSourceKey(null);
+      setActiveConversationId(newConversationId());
+    });
+  };
+
+  if (!authChecked) {
+    return <div className="h-screen w-full bg-surface-light dark:bg-surface-dark" />;
+  }
+
+  if (!currentUser) {
+    return <AuthScreen onAuthenticated={setCurrentUser} />;
+  }
+
   return (
     <div className="flex h-screen w-full overflow-hidden">
       <Sidebar
@@ -137,6 +174,8 @@ export default function App() {
         onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
+        user={currentUser}
+        onLogout={handleLogout}
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 border-b border-border-light bg-card-light

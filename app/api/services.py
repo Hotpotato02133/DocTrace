@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.config import Settings, settings
+from app.core.auth_store import AuthStore
 from app.core.chat_history import ChatHistoryStore
 from app.core.logging_config import get_logger
 from app.core.security import SessionRateLimiter
@@ -31,6 +32,7 @@ class BackendServices:
     llm_client: LLMProvider
     rate_limiter: SessionRateLimiter
     chat_history_store: ChatHistoryStore
+    auth_store: AuthStore
 
 
 def build_backend_services(
@@ -82,6 +84,7 @@ def build_backend_services(
     chat_history_store = ChatHistoryStore(
         db_path=active_cfg.resolved_data_dir / "chat_history.db",
     )
+    auth_store = AuthStore(db_path=active_cfg.resolved_data_dir / "auth.db")
 
     logger.info("Initialized DocTrace FastAPI backend services")
     return BackendServices(
@@ -92,4 +95,5 @@ def build_backend_services(
         llm_client=active_llm,
         rate_limiter=rate_limiter,
         chat_history_store=chat_history_store,
+        auth_store=auth_store,
     )

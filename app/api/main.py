@@ -11,14 +11,15 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import Request
 
+from app.api.dependencies import get_current_user
 from app.api.errors import register_exception_handlers
-from app.api.routes import chat, conversations, documents, health
+from app.api.routes import auth, chat, conversations, documents, health
 from app.api.services import build_backend_services
 from app.config import settings
 from app.core.logging_config import setup_logging
@@ -51,9 +52,14 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
 
     app.include_router(health.router, prefix="/api")
-    app.include_router(documents.router, prefix="/api")
-    app.include_router(conversations.router, prefix="/api")
-    app.include_router(chat.router, prefix="/api")
+    app.include_router(auth.router, prefix="/api")
+    app.include_router(
+        documents.router, prefix="/api", dependencies=[Depends(get_current_user)]
+    )
+    app.include_router(
+        conversations.router, prefix="/api", dependencies=[Depends(get_current_user)]
+    )
+    app.include_router(chat.router, prefix="/api", dependencies=[Depends(get_current_user)])
 
     if settings.serve_frontend_dist and FRONTEND_DIST_DIR.is_dir():
         app.mount(

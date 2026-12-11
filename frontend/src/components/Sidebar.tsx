@@ -3,6 +3,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   FileText,
+  LogOut,
   MessageSquare,
   Moon,
   Plus,
@@ -15,6 +16,7 @@ import type {
   BatchUploadResponse,
   ConversationSummary,
   DocumentRecord,
+  UserPublic,
 } from "../types/api";
 
 function formatFileSize(bytes: number): string {
@@ -45,6 +47,8 @@ interface SidebarProps {
    *  the sidebar is always part of the static layout. */
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  user: UserPublic;
+  onLogout: () => void;
 }
 
 export default function Sidebar({
@@ -64,6 +68,8 @@ export default function Sidebar({
   onToggleCollapsed,
   mobileOpen,
   onCloseMobile,
+  user,
+  onLogout,
 }: SidebarProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
@@ -290,6 +296,23 @@ export default function Sidebar({
               </p>
             )}
           </div>
+        </div>
+
+        <div className="flex items-center gap-2 border-t border-border-light px-3 py-2.5
+          dark:border-border-dark">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full
+            bg-accent/10 text-sm font-semibold text-accent">
+            {user.display_name.charAt(0).toUpperCase()}
+          </div>
+          <div className={`min-w-0 flex-1 ${collapsed ? "md:hidden" : ""}`}>
+            <div className="truncate text-sm font-medium dark:text-ink-dark">
+              {user.display_name}
+            </div>
+            <div className="truncate text-xs text-muted-light dark:text-muted-dark">
+              {user.email}
+            </div>
+          </div>
+          <IconButton label="Log out" onClick={onLogout} icon={<LogOut size={16} />} />
         </div>
       </aside>
     </>

@@ -18,7 +18,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from app.api.dependencies import get_services, resolve_session_id, set_session_cookie
+from app.api.dependencies import get_services, resolve_current_user
 from app.api.schemas import ChatRequest
 from app.api.services import BackendServices
 from app.core.exceptions import DocTraceError
@@ -40,12 +40,13 @@ async def chat_stream(
     request: Request,
     services: BackendServices = Depends(get_services),
 ) -> StreamingResponse:
-    # Resolved manually (not via Depends(get_session_id)) because this handler
+    # Resolved manually (not via Depends(get_current_user)) because this handler
     # returns a StreamingResponse directly; FastAPI only merges an injected
     # dependency's Response headers into responses it serializes itself, not
-    # into one a handler constructs and returns on its own.
-    session_id, session_minted = resolve_session_id(request)
-    prior_history = services.chat_history_store.get_messages(payload.conversation_id)
+    # into one a handler constructs and returns on its own. No cookie needs
+    # setting here regardless — only /api/auth/login and /api/auth/signup do.
+    user = resolve_current_user(request, services)
+    prior_history = services.chat_history_store.get_messages(payload.conversation_id, user.id)
 
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
@@ -62,7 +63,7 @@ async def chat_stream(
                 query_rewriter=services.query_rewriter,
                 llm_client=services.llm_client,
                 rate_limiter=services.rate_limiter,
-                session_id=session_id,
+                session_id=user.id,
                 doc_ids=payload.doc_ids,
                 on_delta=on_delta,
             )
@@ -84,6 +85,7 @@ async def chat_stream(
                     turn: ChatTurnResult = value
                     services.chat_history_store.append_turn(
                         payload.conversation_id,
+                        user_id=user.id,
                         user_content=payload.question,
                         assistant_content=turn.answer,
                         sources=[s.model_dump(mode="json") for s in turn.verified_sources],
@@ -114,7 +116,4 @@ async def chat_stream(
         finally:
             await worker
 
-    streaming_response = StreamingResponse(event_source(), media_type="text/event-stream")
-    if session_minted:
-        set_session_cookie(streaming_response, request, session_id)
-    return streaming_response
+    return StreamingResponse(event_source(), media_type="text/event-stream")

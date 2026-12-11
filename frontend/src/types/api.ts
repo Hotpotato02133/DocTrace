@@ -1,5 +1,23 @@
 // Hand-mirrored from app/api/schemas.py — keep in sync with the backend.
 
+export interface SignupRequest {
+  email: string;
+  password: string;
+  display_name: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface UserPublic {
+  id: string;
+  email: string;
+  display_name: string;
+  created_at: string;
+}
+
 export interface HealthResponse {
   status: "ok";
   app_name: string;

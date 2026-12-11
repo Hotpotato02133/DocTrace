@@ -12,9 +12,11 @@ from fastapi.responses import JSONResponse
 
 from app.api.schemas import ErrorResponse
 from app.core.exceptions import (
+    AuthenticationError,
     ConfigurationError,
     DocTraceError,
     DuplicateDocumentError,
+    DuplicateUserError,
     FileValidationError,
     GenerationError,
     QuotaExhaustedError,
@@ -36,6 +38,14 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(FileValidationError)
     async def _handle_file_validation(request: Request, exc: FileValidationError) -> JSONResponse:
         return _error_response(400, exc.user_message)
+
+    @app.exception_handler(AuthenticationError)
+    async def _handle_authentication(request: Request, exc: AuthenticationError) -> JSONResponse:
+        return _error_response(401, exc.user_message)
+
+    @app.exception_handler(DuplicateUserError)
+    async def _handle_duplicate_user(request: Request, exc: DuplicateUserError) -> JSONResponse:
+        return _error_response(409, exc.user_message)
 
     @app.exception_handler(DuplicateDocumentError)
     async def _handle_duplicate(request: Request, exc: DuplicateDocumentError) -> JSONResponse:

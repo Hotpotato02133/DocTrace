@@ -16,6 +16,7 @@ from typing import Any, Iterator
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import settings
+from app.core.exceptions import AuthenticationError
 from app.core.logging_config import get_logger
 
 logger = get_logger("core.chat_history")
@@ -71,12 +72,17 @@ class ChatHistoryStore:
                 """
                 CREATE TABLE IF NOT EXISTS conversations (
                     conversation_id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
                     title TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
                 """
             )
+            try:
+                conn.execute("ALTER TABLE conversations ADD COLUMN user_id TEXT")
+            except sqlite3.OperationalError:
+                pass  # column already exists (fresh schema above already has it)
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS messages (
@@ -98,6 +104,7 @@ class ChatHistoryStore:
         self,
         conversation_id: str,
         *,
+        user_id: str,
         user_content: str,
         assistant_content: str,
         sources: list[dict[str, Any]] | None = None,
@@ -110,19 +117,23 @@ class ChatHistoryStore:
 
         with self._connect() as conn:
             existing = conn.execute(
-                "SELECT conversation_id, title FROM conversations WHERE conversation_id = ?",
+                "SELECT conversation_id, user_id, title FROM conversations WHERE conversation_id = ?",
                 (conversation_id,),
             ).fetchone()
 
             if existing is None:
                 conn.execute(
                     """
-                    INSERT INTO conversations (conversation_id, title, created_at, updated_at)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO conversations (conversation_id, user_id, title, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?)
                     """,
-                    (conversation_id, title, now, now),
+                    (conversation_id, user_id, title, now, now),
                 )
             else:
+                if existing["user_id"] != user_id:
+                    raise AuthenticationError(
+                        f"Conversation {conversation_id} does not belong to user {user_id}."
+                    )
                 title = str(existing["title"])
                 conn.execute(
                     "UPDATE conversations SET updated_at = ? WHERE conversation_id = ?",
@@ -155,8 +166,8 @@ class ChatHistoryStore:
 
         return title
 
-    def list_conversations(self, *, limit: int = 50) -> list[ConversationSummary]:
-        """Return saved conversations ordered most-recently-updated first."""
+    def list_conversations(self, user_id: str, *, limit: int = 50) -> list[ConversationSummary]:
+        """Return `user_id`'s saved conversations ordered most-recently-updated first."""
         with self._connect() as conn:
             rows = conn.execute(
                 """
@@ -168,11 +179,12 @@ class ChatHistoryStore:
                     COUNT(m.id) AS message_count
                 FROM conversations c
                 LEFT JOIN messages m ON m.conversation_id = c.conversation_id
+                WHERE c.user_id = ?
                 GROUP BY c.conversation_id
                 ORDER BY c.updated_at DESC
                 LIMIT ?
                 """,
-                (limit,),
+                (user_id, limit),
             ).fetchall()
 
         return [
@@ -186,9 +198,16 @@ class ChatHistoryStore:
             for row in rows
         ]
 
-    def get_messages(self, conversation_id: str) -> list[dict[str, Any]]:
-        """Load all persisted messages for `conversation_id` in chronological order."""
+    def get_messages(self, conversation_id: str, user_id: str) -> list[dict[str, Any]]:
+        """Load `conversation_id`'s messages in chronological order, if owned by `user_id`."""
         with self._connect() as conn:
+            owner = conn.execute(
+                "SELECT user_id FROM conversations WHERE conversation_id = ?",
+                (conversation_id,),
+            ).fetchone()
+            if owner is None or owner["user_id"] != user_id:
+                return []
+
             rows = conn.execute(
                 """
                 SELECT role, content, sources_json, standalone_query
@@ -212,12 +231,12 @@ class ChatHistoryStore:
             loaded.append(msg)
         return loaded
 
-    def delete_conversation(self, conversation_id: str) -> bool:
-        """Delete a conversation and its messages; returns True if removed."""
+    def delete_conversation(self, conversation_id: str, user_id: str) -> bool:
+        """Delete a conversation and its messages if owned by `user_id`; True if removed."""
         with self._connect() as conn:
             cursor = conn.execute(
-                "DELETE FROM conversations WHERE conversation_id = ?",
-                (conversation_id,),
+                "DELETE FROM conversations WHERE conversation_id = ? AND user_id = ?",
+                (conversation_id, user_id),
             )
         return cursor.rowcount > 0
 

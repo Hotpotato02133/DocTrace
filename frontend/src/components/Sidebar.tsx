@@ -1,5 +1,16 @@
 import { useRef, useState } from "react";
-import { Moon, Sun, Plus, Trash2, FileText, UploadCloud, X } from "lucide-react";
+import {
+  ChevronsLeft,
+  ChevronsRight,
+  FileText,
+  MessageSquare,
+  Moon,
+  Plus,
+  Sun,
+  Trash2,
+  UploadCloud,
+  X,
+} from "lucide-react";
 import type {
   BatchUploadResponse,
   ConversationSummary,
@@ -25,6 +36,15 @@ interface SidebarProps {
   onNewChat: () => void;
   onSelectConversation: (id: string) => void;
   onDeleteConversation: (id: string) => void;
+  /** Desktop-only icon-rail collapse. Never true on mobile (the toggle that
+   *  sets it is itself hidden below the `md` breakpoint), so the drawer on a
+   *  phone always shows full content regardless of this flag. */
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+  /** Mobile slide-in drawer visibility; irrelevant at `md` and above, where
+   *  the sidebar is always part of the static layout. */
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
 }
 
 export default function Sidebar({
@@ -40,6 +60,10 @@ export default function Sidebar({
   onNewChat,
   onSelectConversation,
   onDeleteConversation,
+  collapsed,
+  onToggleCollapsed,
+  mobileOpen,
+  onCloseMobile,
 }: SidebarProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
@@ -67,169 +91,248 @@ export default function Sidebar({
     onDocScopeChange(next.length === 0 ? null : next);
   };
 
+  const expanded = !collapsed;
+
   return (
-    <aside className="flex h-full w-80 flex-col border-r border-border-light bg-card-light
-      dark:border-border-dark dark:bg-card-dark">
-      <div className="flex items-center justify-between px-4 py-3">
-        <img
-          src={darkMode ? "/logo_dark.png" : "/logo_light.png"}
-          alt="DocTrace"
-          className="h-7"
-        />
-        <button
-          type="button"
-          onClick={onToggleDark}
-          aria-label="Toggle dark mode"
-          className="rounded-full p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-300
-            dark:hover:bg-slate-700"
-        >
-          {darkMode ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
-      </div>
-
-      <div className="px-4">
-        <button
-          type="button"
-          onClick={onNewChat}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border
-            border-border-light py-2 text-sm font-medium transition-colors hover:bg-slate-100
-            dark:border-border-dark dark:hover:bg-slate-700"
-        >
-          <Plus size={16} /> New chat
-        </button>
-      </div>
-
-      <div className="mt-4 px-4">
-        <SectionLabel>Sources ({documents.length})</SectionLabel>
+    <>
+      {mobileOpen && (
         <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragging(false);
-            void handleFiles(e.dataTransfer.files);
-          }}
-          onClick={() => fileInputRef.current?.click()}
-          className={`flex cursor-pointer flex-col items-center gap-1 rounded-lg border
-            border-dashed px-3 py-4 text-center text-xs transition-colors
-            ${isDragging ? "border-accent bg-accent/5" : "border-border-light dark:border-border-dark"}`}
-        >
-          <UploadCloud size={20} className="text-muted-light dark:text-muted-dark" />
-          <span className="text-muted-light dark:text-muted-dark">
-            Drop .pdf, .docx, .txt, .md or click to upload
-          </span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept=".pdf,.docx,.txt,.md"
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files) void handleFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-        </div>
+          onClick={onCloseMobile}
+          aria-hidden="true"
+          className="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-[1px] md:hidden"
+        />
+      )}
 
-        {uploadErrors.length > 0 && (
-          <div className="mt-2 space-y-1">
-            {uploadErrors.map((msg, idx) => (
-              <p key={idx} className="text-xs text-red-500">
-                {msg}
-              </p>
-            ))}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex h-full w-[85vw] max-w-[320px] flex-col
+          border-r border-border-light bg-card-light shadow-2xl transition-transform
+          duration-300 ease-out dark:border-border-dark dark:bg-card-dark
+          md:static md:z-auto md:translate-x-0 md:shadow-none md:transition-[width]
+          md:duration-200
+          ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
+          ${collapsed ? "md:w-[76px]" : "md:w-72"}`}
+      >
+        <div className="flex items-center gap-1 px-3 py-3">
+          {expanded && (
+            <img
+              src={darkMode ? "/logo_dark.png" : "/logo_light.png"}
+              alt="DocTrace"
+              className="h-7"
+            />
+          )}
+          <div className="ml-auto flex items-center gap-1">
+            <IconButton
+              label="Toggle dark mode"
+              onClick={onToggleDark}
+              icon={darkMode ? <Sun size={17} /> : <Moon size={17} />}
+            />
+            <IconButton
+              label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={onToggleCollapsed}
+              className="hidden md:inline-flex"
+              icon={collapsed ? <ChevronsRight size={17} /> : <ChevronsLeft size={17} />}
+            />
+            <IconButton
+              label="Close menu"
+              onClick={onCloseMobile}
+              className="md:hidden"
+              icon={<X size={18} />}
+            />
           </div>
-        )}
-
-        <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto scrollbar-thin">
-          {documents.map((doc) => {
-            const checked = !docScope || docScope.includes(doc.doc_id);
-            return (
-              <div
-                key={doc.doc_id}
-                className="flex items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5
-                  dark:bg-slate-800/60"
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => toggleDocScope(doc.doc_id)}
-                  className="accent-indigo-500"
-                />
-                <FileText size={14} className="shrink-0 text-muted-light dark:text-muted-dark" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-semibold">{doc.filename}</div>
-                  <div className="text-[0.7rem] text-muted-light dark:text-muted-dark">
-                    {doc.page_count} page(s) · {formatFileSize(doc.size_bytes)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onDeleteDocument(doc.doc_id)}
-                  aria-label={`Delete ${doc.filename}`}
-                  className="shrink-0 text-muted-light hover:text-red-500 dark:text-muted-dark"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            );
-          })}
         </div>
-        {docScope && (
+
+        <div className="px-3">
           <button
             type="button"
-            onClick={() => onDocScopeChange(null)}
-            className="mt-1 text-xs text-accent hover:underline"
+            onClick={onNewChat}
+            title="New chat"
+            className={`flex w-full items-center gap-2 rounded-xl border border-border-light
+              py-2.5 text-sm font-medium text-slate-700 transition-colors hover:border-accent
+              hover:bg-accent/5 hover:text-accent active:scale-[0.98] dark:border-border-dark
+              dark:text-slate-200 dark:hover:bg-accent/10
+              ${collapsed ? "md:justify-center md:px-0" : "justify-center px-3"}`}
           >
-            Clear scope ({docScope.length} selected)
+            <Plus size={16} />
+            <span className={collapsed ? "md:hidden" : ""}>New chat</span>
           </button>
-        )}
-      </div>
-
-      <div className="mt-4 flex-1 overflow-y-auto px-4 pb-4 scrollbar-thin">
-        <SectionLabel>Chats</SectionLabel>
-        <div className="space-y-1">
-          {conversations.map((conv) => (
-            <div
-              key={conv.conversation_id}
-              className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm
-                ${
-                  conv.conversation_id === activeConversationId
-                    ? "bg-accent/10 text-accent"
-                    : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                }`}
-            >
-              <button
-                type="button"
-                onClick={() => onSelectConversation(conv.conversation_id)}
-                className="min-w-0 flex-1 truncate text-left"
-              >
-                {conv.title}
-              </button>
-              <button
-                type="button"
-                onClick={() => onDeleteConversation(conv.conversation_id)}
-                aria-label="Delete conversation"
-                className="shrink-0 text-muted-light opacity-0 hover:text-red-500
-                  group-hover:opacity-100 dark:text-muted-dark"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
         </div>
-      </div>
-    </aside>
+
+        <div className={`mt-5 ${collapsed ? "md:hidden" : ""} px-3`}>
+          <SectionLabel icon={<UploadCloud size={12} />}>
+            Sources ({documents.length})
+          </SectionLabel>
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              void handleFiles(e.dataTransfer.files);
+            }}
+            onClick={() => fileInputRef.current?.click()}
+            className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border
+              border-dashed px-3 py-4 text-center text-xs transition-colors
+              ${isDragging ? "border-accent bg-accent/5" : "border-border-light hover:border-accent/60 dark:border-border-dark"}`}
+          >
+            <UploadCloud size={20} className="text-muted-light dark:text-muted-dark" />
+            <span className="text-muted-light dark:text-muted-dark">
+              Drop .pdf, .docx, .txt, .md or click to upload
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.docx,.txt,.md"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files) void handleFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          {uploadErrors.length > 0 && (
+            <div className="mt-2 space-y-1">
+              {uploadErrors.map((msg, idx) => (
+                <p key={idx} className="text-xs text-red-500">
+                  {msg}
+                </p>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto scrollbar-thin">
+            {documents.map((doc) => {
+              const checked = !docScope || docScope.includes(doc.doc_id);
+              return (
+                <div
+                  key={doc.doc_id}
+                  className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5
+                    transition-colors dark:bg-slate-800/60"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleDocScope(doc.doc_id)}
+                    className="accent-indigo-500"
+                  />
+                  <FileText size={14} className="shrink-0 text-muted-light dark:text-muted-dark" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-semibold">{doc.filename}</div>
+                    <div className="text-[0.7rem] text-muted-light dark:text-muted-dark">
+                      {doc.page_count} page(s) · {formatFileSize(doc.size_bytes)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteDocument(doc.doc_id)}
+                    aria-label={`Delete ${doc.filename}`}
+                    className="shrink-0 text-muted-light hover:text-red-500 dark:text-muted-dark"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {docScope && (
+            <button
+              type="button"
+              onClick={() => onDocScopeChange(null)}
+              className="mt-1 text-xs font-medium text-accent hover:underline"
+            >
+              Clear scope ({docScope.length} selected)
+            </button>
+          )}
+        </div>
+
+        <div
+          className={`mt-5 flex-1 overflow-y-auto px-3 pb-4 scrollbar-thin
+            ${collapsed ? "md:hidden" : ""}`}
+        >
+          <SectionLabel icon={<MessageSquare size={12} />}>Chats</SectionLabel>
+          <div className="space-y-1">
+            {conversations.map((conv) => (
+              <div
+                key={conv.conversation_id}
+                className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm
+                  transition-colors
+                  ${
+                    conv.conversation_id === activeConversationId
+                      ? "bg-accent/10 text-accent"
+                      : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                  }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectConversation(conv.conversation_id)}
+                  className="min-w-0 flex-1 truncate text-left"
+                >
+                  {conv.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteConversation(conv.conversation_id)}
+                  aria-label="Delete conversation"
+                  className="shrink-0 text-muted-light opacity-0 hover:text-red-500
+                    group-hover:opacity-100 dark:text-muted-dark"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+            {conversations.length === 0 && (
+              <p className="px-1 text-xs text-muted-light dark:text-muted-dark">
+                No conversations yet.
+              </p>
+            )}
+          </div>
+        </div>
+      </aside>
+    </>
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function IconButton({
+  label,
+  icon,
+  onClick,
+  className = "",
+}: {
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  className?: string;
+}) {
   return (
-    <div className="mb-1.5 ml-0.5 text-[0.74rem] font-semibold uppercase tracking-wide
-      text-muted-light dark:text-muted-dark">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`inline-flex rounded-full p-2 text-slate-500 transition-colors
+        hover:bg-slate-100 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-700
+        ${className}`}
+    >
+      {icon}
+    </button>
+  );
+}
+
+function SectionLabel({
+  children,
+  icon,
+}: {
+  children: React.ReactNode;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-1.5 ml-0.5 flex items-center gap-1.5 text-[0.74rem] font-semibold
+      uppercase tracking-wide text-muted-light dark:text-muted-dark">
+      {icon}
       {children}
     </div>
   );

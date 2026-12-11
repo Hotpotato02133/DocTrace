@@ -50,7 +50,7 @@ export default function ChatView({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="scrollbar-thin flex-1 overflow-y-auto px-4 py-6">
+      <div className="scrollbar-thin flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-6">
         <div className="mx-auto max-w-3xl">
           {isEmpty ? (
             <EmptyState hasDocuments={hasDocuments} onPick={submit} />
@@ -65,7 +65,7 @@ export default function ChatView({
                 />
               ))}
               {streamingText !== null && (
-                <div className="rounded-2xl px-1 py-2 text-[0.98rem] leading-relaxed">
+                <div className="message-in rounded-2xl px-1 py-2 text-[0.98rem] leading-relaxed">
                   {renderWithCitations(`${streamingText} ▌`, onCiteClick, highlightedKey)}
                 </div>
               )}
@@ -74,8 +74,8 @@ export default function ChatView({
         </div>
       </div>
 
-      <div className="border-t border-border-light bg-gradient-to-t from-surface-light to-transparent
-        px-4 pb-4 pt-2 dark:border-border-dark dark:from-surface-dark">
+      <div className="pb-safe border-t border-border-light bg-gradient-to-t from-surface-light
+        to-transparent px-3 pt-2 sm:px-4 dark:border-border-dark dark:from-surface-dark">
         <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-[1.75rem] border
           border-border-light bg-white px-3 py-2 shadow-sm dark:border-border-dark dark:bg-card-dark">
           <textarea
@@ -98,8 +98,9 @@ export default function ChatView({
             onClick={() => submit(input)}
             disabled={!hasDocuments || isStreaming || !input.trim()}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent
-              text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed
-              disabled:bg-slate-300 dark:disabled:bg-slate-700"
+              text-white transition-all hover:bg-accent-hover active:scale-90
+              disabled:cursor-not-allowed disabled:bg-slate-300 disabled:active:scale-100
+              dark:disabled:bg-slate-700"
           >
             <Send size={16} />
           </button>
@@ -118,9 +119,9 @@ function EmptyState({
 }) {
   if (hasDocuments) {
     return (
-      <div className="pt-16 text-center">
-        <h1 className="bg-gradient-to-br from-accent to-verified bg-clip-text text-4xl font-bold
-          text-transparent">
+      <div className="pt-10 text-center sm:pt-16">
+        <h1 className="bg-gradient-to-br from-accent to-verified bg-clip-text text-3xl font-bold
+          text-transparent sm:text-4xl">
           Hello, Researcher
         </h1>
         <p className="mx-auto mt-2 max-w-md text-muted-light dark:text-muted-dark">
@@ -145,9 +146,9 @@ function EmptyState({
   }
 
   return (
-    <div className="pt-16 text-center">
-      <h1 className="bg-gradient-to-br from-accent to-verified bg-clip-text text-4xl font-bold
-        text-transparent">
+    <div className="pt-10 text-center sm:pt-16">
+      <h1 className="bg-gradient-to-br from-accent to-verified bg-clip-text text-3xl font-bold
+        text-transparent sm:text-4xl">
         Meet DocTrace
       </h1>
       <p className="mx-auto mt-2 max-w-lg text-muted-light dark:text-muted-dark">
@@ -185,15 +186,15 @@ function MessageBubble({
 }) {
   if (message.role === "user") {
     return (
-      <div className="ml-auto max-w-[85%] rounded-[1.35rem] bg-slate-100 px-4 py-3 text-[0.98rem]
-        dark:bg-slate-800">
+      <div className="message-in ml-auto max-w-[90%] rounded-[1.35rem] bg-slate-100 px-4 py-3
+        text-[0.98rem] sm:max-w-[85%] dark:bg-slate-800">
         {message.content}
       </div>
     );
   }
 
   return (
-    <div className="flex items-start gap-2">
+    <div className="message-in flex items-start gap-2">
       <Sparkles size={18} className="mt-1 shrink-0 text-accent" />
       <div className="min-w-0 flex-1">
         <div className="text-[0.98rem] leading-relaxed">

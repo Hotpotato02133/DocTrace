@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Menu } from "lucide-react";
 import Sidebar from "./components/Sidebar";
 import ChatView from "./components/ChatView";
 import { useChatStream } from "./hooks/useChatStream";
@@ -28,6 +29,12 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [docScope, setDocScope] = useState<string[] | null>(null);
   const [highlightedSourceKey, setHighlightedSourceKey] = useState<string | null>(null);
+
+  // Mobile slide-in drawer visibility, and the desktop-only icon-rail
+  // collapse. Kept separate: collapsing on desktop never affects mobile,
+  // since only a `md:`-visible button can ever flip `sidebarCollapsed`.
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -84,6 +91,7 @@ export default function App() {
     setActiveConversationId(newConversationId());
     setMessages([]);
     setHighlightedSourceKey(null);
+    setMobileSidebarOpen(false);
   };
 
   const handleSelectConversation = (conversationId: string) => {
@@ -91,6 +99,7 @@ export default function App() {
       setActiveConversationId(conversationId);
       setMessages(detail.messages);
       setHighlightedSourceKey(null);
+      setMobileSidebarOpen(false);
     });
   };
 
@@ -124,18 +133,41 @@ export default function App() {
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConversation}
         onDeleteConversation={handleDeleteConversation}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
-      <main className="flex-1">
-        <ChatView
-          messages={messages}
-          streamingText={streamingText}
-          isStreaming={isStreaming}
-          hasDocuments={documents.length > 0}
-          highlightedKey={highlightedSourceKey}
-          onSend={handleSend}
-          onCiteClick={handleCiteClick}
-        />
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-3 border-b border-border-light bg-card-light
+          px-3 py-2.5 md:hidden dark:border-border-dark dark:bg-card-dark">
+          <button
+            type="button"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open menu"
+            className="rounded-full p-2 text-slate-500 hover:bg-slate-100 active:scale-95
+              dark:text-slate-300 dark:hover:bg-slate-700"
+          >
+            <Menu size={20} />
+          </button>
+          <img
+            src={darkMode ? "/logo_dark.png" : "/logo_light.png"}
+            alt="DocTrace"
+            className="h-6"
+          />
+        </header>
+        <main className="min-h-0 flex-1">
+          <ChatView
+            messages={messages}
+            streamingText={streamingText}
+            isStreaming={isStreaming}
+            hasDocuments={documents.length > 0}
+            highlightedKey={highlightedSourceKey}
+            onSend={handleSend}
+            onCiteClick={handleCiteClick}
+          />
+        </main>
+      </div>
     </div>
   );
 }

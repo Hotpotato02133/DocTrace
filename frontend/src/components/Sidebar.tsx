@@ -149,7 +149,7 @@ export default function Sidebar({
             className={`flex w-full items-center gap-2 rounded-xl border border-border-light
               py-2.5 text-sm font-medium text-slate-700 transition-colors hover:border-accent
               hover:bg-accent/5 hover:text-accent active:scale-[0.98] dark:border-border-dark
-              dark:text-slate-200 dark:hover:bg-accent/10
+              dark:text-ink-dark dark:hover:bg-accent/10
               ${collapsed ? "md:justify-center md:px-0" : "justify-center px-3"}`}
           >
             <Plus size={16} />
@@ -211,7 +211,7 @@ export default function Sidebar({
                 <div
                   key={doc.doc_id}
                   className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5
-                    transition-colors dark:bg-slate-800/60"
+                    transition-colors dark:bg-elevated-dark"
                 >
                   <input
                     type="checkbox"
@@ -263,7 +263,7 @@ export default function Sidebar({
                   ${
                     conv.conversation_id === activeConversationId
                       ? "bg-accent/10 text-accent"
-                      : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                      : "text-slate-700 hover:bg-slate-100 dark:text-ink-dark dark:hover:bg-elevated-dark"
                   }`}
               >
                 <button
@@ -314,7 +314,7 @@ function IconButton({
       aria-label={label}
       title={label}
       className={`inline-flex rounded-full p-2 text-slate-500 transition-colors
-        hover:bg-slate-100 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-700
+        hover:bg-slate-100 active:scale-95 dark:text-muted-dark dark:hover:bg-elevated-dark
         ${className}`}
     >
       {icon}

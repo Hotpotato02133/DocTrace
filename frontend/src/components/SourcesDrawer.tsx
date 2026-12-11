@@ -18,7 +18,7 @@ export default function SourcesDrawer({ sources, highlightedKey }: SourcesDrawer
         type="button"
         onClick={() => setExpanded((v) => !v)}
         className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium
-          text-slate-700 dark:text-slate-200"
+          text-slate-700 dark:text-ink-dark"
       >
         <span>Verified Sources ({sources.length})</span>
         {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -33,7 +33,7 @@ export default function SourcesDrawer({ sources, highlightedKey }: SourcesDrawer
                 key={src.chunk_id}
                 id={`source-card-${key}`}
                 className={`rounded-md border-l-[3px] border-verified bg-slate-50 p-3 text-sm
-                  transition-colors dark:bg-slate-800/60 ${
+                  transition-colors dark:bg-elevated-dark ${
                     isHighlighted ? "ring-2 ring-verified/60" : ""
                   }`}
               >
@@ -47,7 +47,7 @@ export default function SourcesDrawer({ sources, highlightedKey }: SourcesDrawer
                     </span>
                   )}
                 </div>
-                <p className="whitespace-pre-wrap text-slate-700 dark:text-slate-200">
+                <p className="whitespace-pre-wrap text-slate-700 dark:text-ink-dark">
                   {src.snippet}
                 </p>
               </div>

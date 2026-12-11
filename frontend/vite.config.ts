@@ -13,5 +13,9 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    // The lazy-loaded three.js orb chunk is expectedly large; it's
+    // code-split and only fetched when actually rendered, never blocking
+    // the main bundle.
+    chunkSizeWarningLimit: 1000,
   },
 });

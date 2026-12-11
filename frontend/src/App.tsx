@@ -146,7 +146,7 @@ export default function App() {
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Open menu"
             className="rounded-full p-2 text-slate-500 hover:bg-slate-100 active:scale-95
-              dark:text-slate-300 dark:hover:bg-slate-700"
+              dark:text-muted-dark dark:hover:bg-elevated-dark"
           >
             <Menu size={20} />
           </button>

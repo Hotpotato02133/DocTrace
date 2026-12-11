@@ -9,7 +9,7 @@ body,
 }
 
 body {
-  @apply bg-surface-light text-slate-900 dark:bg-surface-dark dark:text-slate-50;
+  @apply bg-surface-light text-slate-900 dark:bg-surface-dark dark:text-ink-dark;
 }
 
 .citation-pill {

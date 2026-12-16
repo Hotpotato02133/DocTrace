@@ -29,7 +29,7 @@ pinned: false
 - **Zero Hallucination Tolerance:** Strict XML-delimited grounding prompts and citation validation against retrieved chunk metadata.
 - **$0 Cloud-First Architecture:** Powered by Google AI Studio (`gemini-3.5-flash-lite`) for cloud inference and lightweight ONNX CPU models (`fastembed` + `flashrank`) locally — no GPU or PyTorch required.
 - **Hybrid Search + Reranking:** Combines ChromaDB dense vector search and BM25 sparse keyword search via Reciprocal Rank Fusion (RRF), followed by `ms-marco-MiniLM-L-12-v2` ONNX reranking.
-- **Defense-in-Depth Security:** File allowlisting & magic-byte validation, filename sanitization, SHA-256 deduplication, prompt-injection delimiters, per-session rate limiting, and secret-redacted JSON logging.
+- **Defense-in-Depth Security:** File allowlisting & magic-byte validation, filename sanitization, SHA-256 deduplication, prompt-injection delimiters, private per-user documents and chats, query/upload/login rate limiting, and secret-redacted JSON logging.
 
 ---
 
@@ -69,7 +69,7 @@ Update `GEMINI_API_KEY` inside `.env` (obtain one at <https://aistudio.google.co
 Start the FastAPI backend:
 
 ```bash
-uvicorn app.api.main:app --reload --port 8000
+uvicorn app.api.main:app --reload --port 8001
 ```
 
 In a separate terminal, build and run the React frontend. For development (hot reload, proxies `/api` to the backend above):

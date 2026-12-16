@@ -14,6 +14,7 @@ from typing import Callable, Mapping, Sequence
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.logging_config import get_logger
+from app.core.schemas import LOCAL_OWNER_ID
 from app.core.security import SessionRateLimiter
 from app.generation.citation_parser import VerifiedSource, verify_citations
 from app.generation.llm_client import LLMProvider
@@ -45,6 +46,7 @@ def run_rag_turn(
     llm_client: LLMProvider,
     rate_limiter: SessionRateLimiter,
     session_id: str,
+    owner_id: str = LOCAL_OWNER_ID,
     doc_ids: Sequence[str] | None = None,
     on_delta: Callable[[str], None] | None = None,
 ) -> ChatTurnResult:
@@ -52,12 +54,13 @@ def run_rag_turn(
 
     Pure orchestration with no transport dependency: progress streams
     incrementally through `on_delta`, so a caller can forward it as SSE.
+    Only documents belonging to `owner_id` are searched.
     """
     cleaned_question = question.strip()
     rate_limiter.check_and_record(session_id, "query")
 
     standalone_query = query_rewriter.rewrite(cleaned_question, chat_history=chat_history)
-    retrieved = search_engine.search(standalone_query, doc_ids=doc_ids)
+    retrieved = search_engine.search(standalone_query, owner_id=owner_id, doc_ids=doc_ids)
 
     if not retrieved:
         logger.info("No chunks retrieved; returning deterministic refusal")

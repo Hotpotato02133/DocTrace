@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.config import Settings, settings
 from app.core.exceptions import RetrievalError
 from app.core.logging_config import get_logger
-from app.core.schemas import ChunkMetadata
+from app.core.schemas import LOCAL_OWNER_ID, ChunkMetadata
 from app.retrieval.bm25_store import BM25Store
 from app.retrieval.embeddings import EmbeddingProvider, get_embedding_service
 from app.retrieval.vector_store import ChromaVectorStore, SearchResult
@@ -243,11 +243,12 @@ class HybridSearchEngine:
         self,
         query: str,
         *,
+        owner_id: str = LOCAL_OWNER_ID,
         top_k: int | None = None,
         top_n: int | None = None,
         doc_ids: Sequence[str] | None = None,
     ) -> list[RankedChunk]:
-        """Run hybrid retrieval (ChromaDB + BM25 -> RRF -> FlashRank) for a query."""
+        """Run hybrid retrieval (Chroma + BM25 -> RRF -> FlashRank) over `owner_id`'s docs."""
         cleaned = query.strip()
         if not cleaned:
             raise RetrievalError(
@@ -260,8 +261,12 @@ class HybridSearchEngine:
 
         start = time.perf_counter()
         query_embedding = self.embedding_service.embed_query(cleaned)
-        dense_hits = self.vector_store.query(query_embedding, top_k=k, doc_ids=doc_ids)
-        bm25_hits = self.bm25_store.search(cleaned, top_k=k, doc_ids=doc_ids)
+        dense_hits = self.vector_store.query(
+            query_embedding, owner_id=owner_id, top_k=k, doc_ids=doc_ids
+        )
+        bm25_hits = self.bm25_store.search(
+            cleaned, owner_id=owner_id, top_k=k, doc_ids=doc_ids
+        )
 
         if not dense_hits and not bm25_hits:
             logger.info("Hybrid search returned zero candidates")

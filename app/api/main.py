@@ -27,6 +27,22 @@ from app.core.logging_config import setup_logging
 FRONTEND_DIST_DIR: Path = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 
 
+def resolve_spa_file(dist_dir: Path, requested_path: str) -> Path:
+    """Map a URL path to a file inside `dist_dir`, falling back to `index.html`.
+
+    The path is attacker-controlled (`..%2f` sequences and absolute paths both arrive
+    here decoded), so anything resolving outside `dist_dir` must never be served.
+    """
+    root = dist_dir.resolve()
+    try:
+        candidate = (root / requested_path).resolve()
+        if candidate.is_relative_to(root) and candidate.is_file():
+            return candidate
+    except (OSError, ValueError):  # e.g. embedded NUL byte
+        pass
+    return root / "index.html"
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_logging()
@@ -70,10 +86,7 @@ def create_app() -> FastAPI:
 
         @app.get("/{full_path:path}")
         async def serve_spa(full_path: str, request: Request) -> FileResponse:
-            candidate = FRONTEND_DIST_DIR / full_path
-            if full_path and candidate.is_file():
-                return FileResponse(candidate)
-            return FileResponse(FRONTEND_DIST_DIR / "index.html")
+            return FileResponse(resolve_spa_file(FRONTEND_DIST_DIR, full_path))
 
     return app
 

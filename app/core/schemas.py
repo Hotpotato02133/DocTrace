@@ -8,6 +8,12 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
+# Owner used by single-user callers (scripts, the eval harness). API routes always pass
+# the authenticated user's id; forgetting to do so yields no documents, never another
+# user's documents.
+LOCAL_OWNER_ID: str = "local"
+
+
 class ChunkMetadata(BaseModel):
     """Canonical chunk schema stored in ChromaDB and the BM25 index (Blueprint §5.2)."""
 
@@ -22,6 +28,11 @@ class ChunkMetadata(BaseModel):
         ...,
         min_length=1,
         description="SHA-256 hex digest identifying the parent source document.",
+    )
+    owner_id: str = Field(
+        default=LOCAL_OWNER_ID,
+        min_length=1,
+        description="Id of the user who uploaded the parent document.",
     )
     filename: str = Field(
         ...,
@@ -64,6 +75,7 @@ class ChunkMetadata(BaseModel):
         return {
             "chunk_id": self.chunk_id,
             "doc_id": self.doc_id,
+            "owner_id": self.owner_id,
             "filename": self.filename,
             "page_number": self.page_number,
             "chunk_index": self.chunk_index,

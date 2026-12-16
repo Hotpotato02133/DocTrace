@@ -1,8 +1,8 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { Sparkles, Send } from "lucide-react";
 import type { ChatMessage } from "../types/api";
-import { renderWithCitations } from "../lib/citations";
-import SourcesDrawer from "./SourcesDrawer";
+import { AnswerMarkdown, sourceKey } from "../lib/citations";
+import SourcesDrawer, { type CitationFocus } from "./SourcesDrawer";
 
 // Code-split: three.js + react-three-fiber are sizeable and purely
 // decorative, so they must never block the initial chat UI from loading.
@@ -16,12 +16,12 @@ const SUGGESTED_PROMPTS: { label: string; prompt: string }[] = [
 
 interface ChatViewProps {
   messages: ChatMessage[];
+  /** Answer so far, or null when nothing is streaming into this conversation. */
   streamingText: string | null;
+  /** True while any conversation is streaming; only one answer runs at a time. */
   isStreaming: boolean;
   hasDocuments: boolean;
-  highlightedKey: string | null;
   onSend: (question: string) => void;
-  onCiteClick: (key: string) => void;
 }
 
 export default function ChatView({
@@ -29,9 +29,7 @@ export default function ChatView({
   streamingText,
   isStreaming,
   hasDocuments,
-  highlightedKey,
   onSend,
-  onCiteClick,
 }: ChatViewProps) {
   const [input, setInput] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -50,7 +48,7 @@ export default function ChatView({
     }
   };
 
-  const isEmpty = messages.length === 0 && !streamingText;
+  const isEmpty = messages.length === 0 && streamingText === null;
 
   // Shared by both placements below: centered on the empty/welcome screen
   // (Gemini-style), pinned to the bottom once a conversation is underway.
@@ -104,12 +102,7 @@ export default function ChatView({
       <div className="scrollbar-thin flex-1 overflow-y-auto px-3 py-4 sm:px-4 sm:py-6">
         <div className="mx-auto max-w-3xl space-y-5">
           {messages.map((msg, idx) => (
-            <MessageBubble
-              key={idx}
-              message={msg}
-              highlightedKey={highlightedKey}
-              onCiteClick={onCiteClick}
-            />
+            <MessageBubble key={idx} message={msg} />
           ))}
           {streamingText !== null && (
             <div className="message-in flex items-start gap-2">
@@ -117,7 +110,7 @@ export default function ChatView({
                 <GeminiOrb size={20} className="mt-1 shrink-0" />
               </Suspense>
               <div className="min-w-0 flex-1 text-[0.98rem] leading-relaxed">
-                {renderWithCitations(`${streamingText} ▌`, onCiteClick, highlightedKey)}
+                <AnswerMarkdown text={`${streamingText} ▌`} />
               </div>
             </div>
           )}
@@ -222,18 +215,17 @@ function EmptyStateSuggestions({
   );
 }
 
-function MessageBubble({
-  message,
-  highlightedKey,
-  onCiteClick,
-}: {
-  message: ChatMessage;
-  highlightedKey: string | null;
-  onCiteClick: (key: string) => void;
-}) {
+function MessageBubble({ message }: { message: ChatMessage }) {
+  // Per message, so a citation only ever opens the sources of its own answer.
+  const [focus, setFocus] = useState<CitationFocus | null>(null);
+  const verifiedKeys = useMemo(
+    () => new Set((message.sources ?? []).map((s) => sourceKey(s.filename, s.page_number))),
+    [message.sources]
+  );
+
   if (message.role === "user") {
     return (
-      <div className="message-in ml-auto max-w-[90%] rounded-[1.35rem] bg-slate-100 px-4 py-3
+      <div className="message-in ml-auto max-w-[90%] whitespace-pre-wrap rounded-[1.35rem] bg-slate-100 px-4 py-3
         text-[0.98rem] sm:max-w-[85%] dark:bg-elevated-dark">
         {message.content}
       </div>
@@ -245,9 +237,14 @@ function MessageBubble({
       <Sparkles size={18} className="mt-1 shrink-0 text-accent" />
       <div className="min-w-0 flex-1">
         <div className="text-[0.98rem] leading-relaxed">
-          {renderWithCitations(message.content, onCiteClick, highlightedKey)}
+          <AnswerMarkdown
+            text={message.content}
+            verifiedKeys={verifiedKeys}
+            highlightedKey={focus?.key}
+            onCiteClick={(key) => setFocus({ key })}
+          />
         </div>
-        <SourcesDrawer sources={message.sources ?? []} highlightedKey={highlightedKey} />
+        <SourcesDrawer sources={message.sources ?? []} focus={focus} />
       </div>
     </div>
   );

@@ -64,6 +64,7 @@ async def chat_stream(
                 llm_client=services.llm_client,
                 rate_limiter=services.rate_limiter,
                 session_id=user.id,
+                owner_id=user.id,
                 doc_ids=payload.doc_ids,
                 on_delta=on_delta,
             )

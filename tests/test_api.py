@@ -248,7 +248,9 @@ class TestChatStream:
         )
         client = client_factory(services)
         services.pipeline.ingest_bytes(
-            "pricing.txt", b"The Pro plan costs $29 per user monthly with 99.9% uptime SLA."
+            "pricing.txt",
+            b"The Pro plan costs $29 per user monthly with 99.9% uptime SLA.",
+            owner_id=client.get("/api/auth/me").json()["id"],
         )
 
         response = client.post(
@@ -293,7 +295,9 @@ class TestChatStream:
         services, _ = _build_services(tmp_path, queries_per_minute=1)
         client = client_factory(services)
         services.pipeline.ingest_bytes(
-            "pricing.txt", b"The Pro plan costs $29 per user monthly with 99.9% uptime SLA."
+            "pricing.txt",
+            b"The Pro plan costs $29 per user monthly with 99.9% uptime SLA.",
+            owner_id=client.get("/api/auth/me").json()["id"],
         )
 
         first = client.post(

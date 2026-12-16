@@ -12,7 +12,7 @@ from typing import Sequence
 
 from app.config import settings
 from app.core.logging_config import get_logger
-from app.core.schemas import ChunkMetadata
+from app.core.schemas import LOCAL_OWNER_ID, ChunkMetadata
 from app.ingestion.loader import PageContent
 
 logger = get_logger("ingestion.chunker")
@@ -188,6 +188,7 @@ class RecursiveCharacterChunker:
         *,
         doc_id: str,
         filename: str,
+        owner_id: str = LOCAL_OWNER_ID,
         ingested_at: datetime | None = None,
     ) -> list[ChunkMetadata]:
         """Chunk extracted pages and attach the canonical `ChunkMetadata` schema."""
@@ -201,6 +202,7 @@ class RecursiveCharacterChunker:
                 results.append(
                     ChunkMetadata(
                         doc_id=doc_id,
+                        owner_id=owner_id,
                         filename=filename,
                         page_number=page.page_number,
                         chunk_index=chunk_index,

@@ -18,5 +18,5 @@ def get_health(services: BackendServices = Depends(get_services)) -> HealthRespo
         app_name=cfg.app_name,
         gemini_model=cfg.gemini_model,
         has_gemini_api_key=cfg.has_gemini_api_key,
-        indexed_documents=len(services.pipeline.list_documents()),
+        indexed_documents=services.pipeline.registry.count_all(),
     )

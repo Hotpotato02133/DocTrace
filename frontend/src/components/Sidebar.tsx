@@ -3,6 +3,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   FileText,
+  Loader2,
   LogOut,
   MessageSquare,
   Moon,
@@ -73,28 +74,43 @@ export default function Sidebar({
 }: SidebarProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const isUploading = uploadingCount > 0;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
-    if (files.length === 0) return;
+    if (files.length === 0 || isUploading) return;
     setUploadErrors([]);
-    const result = await onUpload(files);
-    const errors = result.items
-      .filter((item) => item.status === "error")
-      .map((item) => `${item.filename}: ${item.error_message ?? "upload failed"}`);
-    setUploadErrors(errors);
+    setUploadNotice(null);
+    setUploadingCount(files.length);
+    try {
+      const { items } = await onUpload(files);
+      setUploadErrors(
+        items
+          .filter((item) => item.status === "error")
+          .map((item) => `${item.filename}: ${item.error_message ?? "upload failed"}`)
+      );
+      const duplicates = items.filter((item) => item.status === "duplicate");
+      if (duplicates.length > 0) {
+        setUploadNotice(`Already uploaded: ${duplicates.map((d) => d.filename).join(", ")}`);
+      }
+    } catch (err) {
+      setUploadErrors([err instanceof Error ? err.message : "Upload failed. Please try again."]);
+    } finally {
+      setUploadingCount(0);
+    }
   };
 
   const toggleDocScope = (docId: string) => {
-    if (!docScope) {
-      onDocScopeChange([docId]);
-      return;
-    }
-    const next = docScope.includes(docId)
-      ? docScope.filter((id) => id !== docId)
-      : [...docScope, docId];
-    onDocScopeChange(next.length === 0 ? null : next);
+    // A null scope means "every document", so start from the full list.
+    const current = docScope ?? documents.map((doc) => doc.doc_id);
+    const next = current.includes(docId)
+      ? current.filter((id) => id !== docId)
+      : [...current, docId];
+    const isEverything = next.length === documents.length;
+    onDocScopeChange(next.length === 0 || isEverything ? null : next);
   };
 
   const expanded = !collapsed;
@@ -178,14 +194,24 @@ export default function Sidebar({
               setIsDragging(false);
               void handleFiles(e.dataTransfer.files);
             }}
-            onClick={() => fileInputRef.current?.click()}
-            className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border
+            onClick={() => {
+              if (!isUploading) fileInputRef.current?.click();
+            }}
+            aria-busy={isUploading}
+            className={`flex flex-col items-center gap-1 rounded-xl border
               border-dashed px-3 py-4 text-center text-xs transition-colors
+              ${isUploading ? "cursor-progress" : "cursor-pointer"}
               ${isDragging ? "border-accent bg-accent/5" : "border-border-light hover:border-accent/60 dark:border-border-dark"}`}
           >
-            <UploadCloud size={20} className="text-muted-light dark:text-muted-dark" />
-            <span className="text-muted-light dark:text-muted-dark">
-              Drop .pdf, .docx, .txt, .md or click to upload
+            {isUploading ? (
+              <Loader2 size={20} className="animate-spin text-accent" />
+            ) : (
+              <UploadCloud size={20} className="text-muted-light dark:text-muted-dark" />
+            )}
+            <span className="text-muted-light dark:text-muted-dark" aria-live="polite">
+              {isUploading
+                ? `Uploading and indexing ${uploadingCount} file(s)...`
+                : "Drop .pdf, .docx, .txt, .md or click to upload"}
             </span>
             <input
               ref={fileInputRef}
@@ -200,6 +226,9 @@ export default function Sidebar({
             />
           </div>
 
+          {uploadNotice && (
+            <p className="mt-2 text-xs text-muted-light dark:text-muted-dark">{uploadNotice}</p>
+          )}
           {uploadErrors.length > 0 && (
             <div className="mt-2 space-y-1">
               {uploadErrors.map((msg, idx) => (

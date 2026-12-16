@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import threading
 import time
 import zipfile
 from collections import deque
@@ -288,7 +289,17 @@ def sanitize_context_text(text: str) -> str:
     return escaped
 
 
-ActionType = Literal["query", "upload"]
+ActionType = Literal["query", "upload", "login", "auth_address"]
+
+_ACTION_LABELS: dict[ActionType, str] = {
+    "query": "questions",
+    "upload": "document uploads",
+    "login": "login attempts",
+    "auth_address": "sign-in attempts",
+}
+
+# Login keys are attacker-chosen (any email), so expired buckets are swept past this size.
+_MAX_TRACKED_BUCKETS: int = 10_000
 
 
 class SessionRateLimiter:
@@ -299,21 +310,33 @@ class SessionRateLimiter:
         *,
         queries_per_minute: int | None = None,
         uploads_per_minute: int | None = None,
+        logins_per_minute: int | None = None,
+        auth_per_address_per_minute: int | None = None,
         window_seconds: float = 60.0,
         clock: Callable[[], float] | None = None,
     ) -> None:
         self._limits: dict[ActionType, int] = {
             "query": queries_per_minute or settings.rate_limit_queries_per_minute,
             "upload": uploads_per_minute or settings.rate_limit_uploads_per_minute,
+            "login": logins_per_minute or settings.rate_limit_logins_per_minute,
+            "auth_address": auth_per_address_per_minute
+            or settings.rate_limit_auth_per_address_per_minute,
         }
         self._window_seconds: float = window_seconds
         self._clock: Callable[[], float] = clock or time.monotonic
         self._events: dict[tuple[str, ActionType], deque[float]] = {}
+        self._lock = threading.Lock()
 
     def _prune(self, bucket: deque[float], now: float) -> None:
         cutoff = now - self._window_seconds
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
+
+    def _sweep_expired(self, now: float) -> None:
+        for key, bucket in list(self._events.items()):
+            self._prune(bucket, now)
+            if not bucket:
+                del self._events[key]
 
     def check_and_record(self, session_id: str, action: ActionType) -> int:
         """Record an action if within quota, returning remaining requests in window.
@@ -321,8 +344,14 @@ class SessionRateLimiter:
         Raises:
             RateLimitExceededError: If the session has exhausted its quota for `action`.
         """
+        with self._lock:
+            return self._check_and_record_locked(session_id, action)
+
+    def _check_and_record_locked(self, session_id: str, action: ActionType) -> int:
         now = self._clock()
         key = (session_id, action)
+        if key not in self._events and len(self._events) >= _MAX_TRACKED_BUCKETS:
+            self._sweep_expired(now)
         bucket = self._events.setdefault(key, deque())
         self._prune(bucket, now)
 
@@ -338,7 +367,7 @@ class SessionRateLimiter:
                     "retry_after_seconds": retry_after,
                 },
             )
-            action_label = "questions" if action == "query" else "document uploads"
+            action_label = _ACTION_LABELS[action]
             raise RateLimitExceededError(
                 f"Session {session_id!r} exceeded {limit} {action}s per {self._window_seconds}s.",
                 user_message=(
@@ -365,5 +394,5 @@ class SessionRateLimiter:
         if session_id is None:
             self._events.clear()
         else:
-            for action in ("query", "upload"):
+            for action in _ACTION_LABELS:
                 self._events.pop((session_id, action), None)

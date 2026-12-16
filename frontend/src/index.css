@@ -22,6 +22,60 @@ body {
   @apply bg-verified/25;
 }
 
+.citation-pill.is-pending {
+  @apply cursor-default border-border-light bg-transparent text-muted-light
+    dark:border-border-dark dark:text-muted-dark;
+}
+
+/* Tailwind's reset strips list, heading, and table styling; restore it for answers. */
+.answer-markdown > * + * {
+  @apply mt-3;
+}
+
+.answer-markdown :is(h1, h2, h3, h4) {
+  @apply font-semibold;
+}
+
+.answer-markdown :is(h1, h2) {
+  @apply text-lg;
+}
+
+.answer-markdown ul {
+  @apply list-disc space-y-1 pl-5;
+}
+
+.answer-markdown ol {
+  @apply list-decimal space-y-1 pl-5;
+}
+
+.answer-markdown a {
+  @apply text-accent underline;
+}
+
+.answer-markdown blockquote {
+  @apply border-l-2 border-border-light pl-3 dark:border-border-dark;
+}
+
+.answer-markdown code {
+  @apply rounded bg-elevated-light px-1 py-0.5 text-[0.9em] dark:bg-elevated-dark;
+}
+
+.answer-markdown pre {
+  @apply overflow-x-auto rounded-lg bg-elevated-light p-3 dark:bg-elevated-dark;
+}
+
+.answer-markdown pre code {
+  @apply bg-transparent p-0;
+}
+
+.answer-markdown table {
+  @apply block w-full overflow-x-auto text-sm;
+}
+
+.answer-markdown :is(th, td) {
+  @apply border border-border-light px-2 py-1 text-left dark:border-border-dark;
+}
+
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: rgb(148 163 184 / 0.4) transparent;

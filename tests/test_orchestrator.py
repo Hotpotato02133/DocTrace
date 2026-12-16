@@ -25,6 +25,7 @@ class _StreamingStubLLM:
     def __init__(self, deltas: list[str], rewrite_text: str = "rewritten query") -> None:
         self.deltas = deltas
         self.rewrite_text = rewrite_text
+        self.prompts: list[str] = []
 
     def generate(
         self,
@@ -44,6 +45,7 @@ class _StreamingStubLLM:
         temperature: float | None = None,
         max_output_tokens: int | None = None,
     ) -> Iterator[str]:
+        self.prompts.append(prompt)
         yield from self.deltas
 
 
@@ -115,6 +117,9 @@ class TestRunRagTurn:
         assert len(turn.verified_sources) == 1
         assert turn.verified_sources[0].filename == "pricing.txt"
         assert turn.standalone_query == "What does the Pro plan cost?"
+        # The model sees no chat history, so it needs both wordings of a follow-up
+        assert "Question: How much does it cost?" in llm.prompts[0]
+        assert "it means: What does the Pro plan cost?" in llm.prompts[0]
 
         # Empty-index refusal path (returns REFUSAL_MESSAGE without error)
         pipeline.clear_workspace()

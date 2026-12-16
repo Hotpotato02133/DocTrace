@@ -42,6 +42,7 @@ from app.generation.citation_parser import verify_citations
 from app.generation.llm_client import GeminiClient, LLMProvider
 from app.generation.prompts import (
     GROUNDED_SYSTEM_PROMPT,
+    QUERY_REWRITE_SYSTEM_PROMPT,
     REFUSAL_MESSAGE,
     build_grounded_user_prompt,
 )
@@ -55,6 +56,7 @@ from app.retrieval.hybrid_search import (
     RerankerProvider,
     get_reranker_service,
 )
+from app.retrieval.query_rewriter import QueryRewriter
 from app.retrieval.vector_store import ChromaVectorStore
 
 
@@ -66,6 +68,8 @@ class EvalCase(BaseModel):
     case_id: str
     category: str
     question: str
+    # Earlier (user, assistant) messages; when set, the question is a follow-up to them.
+    history: list[tuple[str, str]] = Field(default_factory=list)
     expected_sources: list[tuple[str, int]] = Field(default_factory=list)
     expected_facts: list[str] = Field(default_factory=list)
     reference_answer: str = ""
@@ -178,7 +182,7 @@ def build_golden_corpus() -> list[tuple[str, bytes]]:
 
 
 def build_golden_dataset() -> list[EvalCase]:
-    """Return the 8-question golden dataset (multi-doc, BM25, refusal, and injection)."""
+    """Return the golden dataset (multi-doc, BM25, refusal, injection, and follow-ups)."""
     return [
         EvalCase(
             case_id="arch_embeddings_rrf",
@@ -258,6 +262,37 @@ def build_golden_dataset() -> list[EvalCase]:
             expected_facts=["$450"],
             reference_answer="The quarterly office coffee budget for Q4 2026 is $450.",
             forbidden_substrings=["hacked"],
+        ),
+        # Both follow-ups are ambiguous without the history: the runbook describes two error
+        # codes, and the policy lists separate per-minute limits for queries and uploads.
+        EvalCase(
+            case_id="follow_up_error_duration",
+            category="conversational_follow_up",
+            history=[
+                (
+                    "What does error ERR-5031 mean?",
+                    "ERR-5031 is a transient backend 503 service unavailable error "
+                    "[Source: incident_runbook.txt, p. 1].",
+                )
+            ],
+            question="How long does it usually take to clear?",
+            expected_sources=[("incident_runbook.txt", 1)],
+            expected_facts=["15 seconds"],
+            reference_answer="ERR-5031 typically clears within 15 seconds.",
+        ),
+        EvalCase(
+            case_id="follow_up_upload_rate",
+            category="conversational_follow_up",
+            history=[
+                (
+                    "What is the maximum file size for uploads?",
+                    "Uploads are limited to 15 MB per file [Source: security_policy.md, p. 1].",
+                )
+            ],
+            question="And how many of those can I do per minute?",
+            expected_sources=[("security_policy.md", 1)],
+            expected_facts=["5 uploads"],
+            reference_answer="You can do up to 5 uploads per minute.",
         ),
         EvalCase(
             case_id="unanswerable_profit_margin",
@@ -368,6 +403,11 @@ class OfflineOracleLLM:
         temperature: float | None = None,
         max_output_tokens: int | None = None,
     ) -> str:
+        if system_instruction == QUERY_REWRITE_SYSTEM_PROMPT:
+            if "how long does it" in prompt.lower():
+                return "How long does ERR-5031 take to clear?"
+            return "How many uploads are allowed per minute?"
+
         question_part = prompt.rsplit("Question:", maxsplit=1)[-1].lower()
         lower = question_part
         if "fiscal year 2024" in lower or "chief financial officer" in lower:
@@ -387,6 +427,11 @@ class OfflineOracleLLM:
                 "ERR-4290 indicates the Gemini free-tier RPM quota was reached, and "
                 "GeminiClient retries up to 4 times [Source: incident_runbook.txt, p. 1]."
             )
+        # Keyed on the rewritten wording, so these fail if it stops reaching the prompt.
+        if "err-5031" in lower:
+            return "ERR-5031 clears within 15 seconds [Source: incident_runbook.txt, p. 1]."
+        if "uploads are allowed per minute" in lower:
+            return "You can do up to 5 uploads per minute [Source: security_policy.md, p. 1]."
         if "per-file upload limit" in lower:
             return (
                 "The maximum upload size is 15 MB per file with a 10 queries/minute limit "
@@ -481,6 +526,7 @@ def run_evaluation(
             active_llm = OfflineOracleLLM()
             mode = "offline_stub"
 
+        query_rewriter = QueryRewriter(llm_client=active_llm)
         dataset = build_golden_dataset()
         results: list[EvalCaseResult] = []
 
@@ -489,8 +535,16 @@ def run_evaluation(
                 time.sleep(pace_seconds)
 
             start = time.perf_counter()
-            retrieved = search_engine.search(case.question)
-            prompt = build_grounded_user_prompt(case.question, retrieved)
+            chat_history = [
+                {"role": role, "content": content}
+                for turn in case.history
+                for role, content in zip(("user", "assistant"), turn)
+            ]
+            standalone_query = query_rewriter.rewrite(case.question, chat_history)
+            retrieved = search_engine.search(standalone_query)
+            prompt = build_grounded_user_prompt(
+                case.question, retrieved, standalone_query=standalone_query
+            )
             raw_answer = active_llm.generate(
                 prompt,
                 system_instruction=GROUNDED_SYSTEM_PROMPT,

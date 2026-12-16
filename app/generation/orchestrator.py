@@ -74,7 +74,9 @@ def run_rag_turn(
             hallucinated_citation_count=0,
         )
 
-    prompt = build_grounded_user_prompt(cleaned_question, retrieved)
+    prompt = build_grounded_user_prompt(
+        cleaned_question, retrieved, standalone_query=standalone_query
+    )
     chunks_buffer: list[str] = []
     for delta in llm_client.generate_stream(
         prompt,

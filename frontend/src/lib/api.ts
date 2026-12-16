@@ -14,8 +14,16 @@ import type {
 } from "../types/api";
 import { parseSSEStream } from "./sse";
 
+/** Fired when the server no longer recognizes our session, e.g. after the demo resets. */
+export const SESSION_EXPIRED_EVENT = "doctrace:session-expired";
+
+function reportIfSessionExpired(response: Response): void {
+  if (response.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+}
+
 async function asJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
+    reportIfSessionExpired(response);
     let detail = `Request failed with status ${response.status}`;
     try {
       const body = (await response.json()) as ErrorResponse;
@@ -39,6 +47,19 @@ export function signup(payload: SignupRequest): Promise<UserPublic> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   }).then((r) => asJson<UserPublic>(r));
+}
+
+export function continueAsGuest(): Promise<UserPublic> {
+  return fetch("/api/auth/guest", { method: "POST", credentials: "include" }).then((r) =>
+    asJson<UserPublic>(r)
+  );
+}
+
+/** Fetches the bundled sample so it can go through the normal upload path. */
+export async function fetchSampleDocument(): Promise<File> {
+  const response = await fetch("/sample-handbook.txt");
+  if (!response.ok) throw new Error("Could not load the sample document.");
+  return new File([await response.blob()], "sample-handbook.txt", { type: "text/plain" });
 }
 
 export function login(payload: LoginRequest): Promise<UserPublic> {
@@ -125,6 +146,7 @@ export async function* streamChat(
     signal,
   });
   if (!response.ok) {
+    reportIfSessionExpired(response);
     const body = (await response.json().catch(() => null)) as ErrorResponse | null;
     throw new Error(body?.detail ?? `Chat stream failed with status ${response.status}`);
   }

@@ -289,14 +289,17 @@ def sanitize_context_text(text: str) -> str:
     return escaped
 
 
-ActionType = Literal["query", "upload", "login", "auth_address"]
+ActionType = Literal["query", "upload", "login", "auth_address", "daily_query"]
 
 _ACTION_LABELS: dict[ActionType, str] = {
     "query": "questions",
     "upload": "document uploads",
     "login": "login attempts",
     "auth_address": "sign-in attempts",
+    "daily_query": "questions",
 }
+
+_SECONDS_PER_DAY: float = 24 * 60 * 60
 
 # Login keys are attacker-chosen (any email), so expired buckets are swept past this size.
 _MAX_TRACKED_BUCKETS: int = 10_000
@@ -312,6 +315,7 @@ class SessionRateLimiter:
         uploads_per_minute: int | None = None,
         logins_per_minute: int | None = None,
         auth_per_address_per_minute: int | None = None,
+        daily_queries: int | None = None,
         window_seconds: float = 60.0,
         clock: Callable[[], float] | None = None,
     ) -> None:
@@ -321,22 +325,35 @@ class SessionRateLimiter:
             "login": logins_per_minute or settings.rate_limit_logins_per_minute,
             "auth_address": auth_per_address_per_minute
             or settings.rate_limit_auth_per_address_per_minute,
+            "daily_query": settings.daily_query_limit if daily_queries is None else daily_queries,
         }
         self._window_seconds: float = window_seconds
         self._clock: Callable[[], float] = clock or time.monotonic
         self._events: dict[tuple[str, ActionType], deque[float]] = {}
         self._lock = threading.Lock()
 
-    def _prune(self, bucket: deque[float], now: float) -> None:
-        cutoff = now - self._window_seconds
+    def _window_for(self, action: ActionType) -> float:
+        return _SECONDS_PER_DAY if action == "daily_query" else self._window_seconds
+
+    def _prune(self, bucket: deque[float], now: float, action: ActionType) -> None:
+        cutoff = now - self._window_for(action)
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
 
     def _sweep_expired(self, now: float) -> None:
         for key, bucket in list(self._events.items()):
-            self._prune(bucket, now)
+            self._prune(bucket, now, key[1])
             if not bucket:
                 del self._events[key]
+
+    def check_daily_query_budget(self) -> None:
+        """Count one question against the budget all users share, if one is configured.
+
+        Raises:
+            RateLimitExceededError: If today's shared budget is used up.
+        """
+        if self._limits["daily_query"]:
+            self.check_and_record("all-users", "daily_query")
 
     def check_and_record(self, session_id: str, action: ActionType) -> int:
         """Record an action if within quota, returning remaining requests in window.
@@ -353,11 +370,12 @@ class SessionRateLimiter:
         if key not in self._events and len(self._events) >= _MAX_TRACKED_BUCKETS:
             self._sweep_expired(now)
         bucket = self._events.setdefault(key, deque())
-        self._prune(bucket, now)
+        self._prune(bucket, now, action)
 
         limit = self._limits[action]
+        window = self._window_for(action)
         if len(bucket) >= limit:
-            retry_after = max(1, int(self._window_seconds - (now - bucket[0])) + 1)
+            retry_after = max(1, int(window - (now - bucket[0])) + 1)
             logger.warning(
                 "Rate limit exceeded",
                 extra={
@@ -367,13 +385,19 @@ class SessionRateLimiter:
                     "retry_after_seconds": retry_after,
                 },
             )
-            action_label = _ACTION_LABELS[action]
-            raise RateLimitExceededError(
-                f"Session {session_id!r} exceeded {limit} {action}s per {self._window_seconds}s.",
-                user_message=(
-                    f"Rate limit reached for {action_label} ({limit}/min). "
+            if action == "daily_query":
+                user_message = (
+                    "This demo has reached its shared daily question limit. "
+                    "Please come back tomorrow."
+                )
+            else:
+                user_message = (
+                    f"Rate limit reached for {_ACTION_LABELS[action]} ({limit}/min). "
                     f"Please wait ~{retry_after} seconds and try again."
-                ),
+                )
+            raise RateLimitExceededError(
+                f"Session {session_id!r} exceeded {limit} {action}s per {window}s.",
+                user_message=user_message,
                 context={"action": action, "retry_after_seconds": retry_after},
             )
 
@@ -386,7 +410,7 @@ class SessionRateLimiter:
         bucket = self._events.get((session_id, action))
         if bucket is None:
             return self._limits[action]
-        self._prune(bucket, now)
+        self._prune(bucket, now, action)
         return max(0, self._limits[action] - len(bucket))
 
     def reset(self, session_id: str | None = None) -> None:

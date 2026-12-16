@@ -58,6 +58,7 @@ def run_rag_turn(
     """
     cleaned_question = question.strip()
     rate_limiter.check_and_record(session_id, "query")
+    rate_limiter.check_daily_query_budget()
 
     standalone_query = query_rewriter.rewrite(cleaned_question, chat_history=chat_history)
     retrieved = search_engine.search(standalone_query, owner_id=owner_id, doc_ids=doc_ids)

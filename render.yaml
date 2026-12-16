@@ -1,0 +1,27 @@
+# Render Blueprint for the free public demo. See docs/deploy.md.
+services:
+  - type: web
+    name: doctrace-demo
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false # Render asks for this; never commit it
+      - key: DEMO_MODE
+        value: "true"
+      # Every visitor shares one Gemini quota and one 512 MB server
+      - key: DAILY_QUERY_LIMIT
+        value: "200"
+      - key: MAX_FILE_SIZE_MB
+        value: "2"
+      - key: MAX_WORKSPACE_SIZE_MB
+        value: "5"
+      - key: MAX_PDF_PAGES
+        value: "30"
+      # Visitors can all appear to come from the proxy's IP address
+      - key: RATE_LIMIT_AUTH_PER_ADDRESS_PER_MINUTE
+        value: "120"

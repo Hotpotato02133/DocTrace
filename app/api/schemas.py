@@ -52,6 +52,7 @@ class HealthResponse(BaseModel):
     gemini_model: str
     has_gemini_api_key: bool
     indexed_documents: int
+    demo_mode: bool
 
 
 class DocumentListResponse(BaseModel):

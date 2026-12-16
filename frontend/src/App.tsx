@@ -28,7 +28,14 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<UserPublic | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
+  const [demoMode, setDemoMode] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
   useEffect(() => {
+    api
+      .getHealth()
+      .then((health) => setDemoMode(health.demo_mode))
+      .catch(() => {}); // Only decides whether demo extras appear
     api
       .getCurrentUser()
       .then(setCurrentUser)
@@ -60,9 +67,10 @@ export default function App() {
     localStorage.setItem("doctrace-theme", darkMode ? "dark" : "light");
   }, [darkMode]);
 
-  const refreshDocuments = useCallback(() => {
-    api.listDocuments().then((res) => setDocuments(res.documents));
-  }, []);
+  const refreshDocuments = useCallback(
+    () => api.listDocuments().then((res) => setDocuments(res.documents)),
+    []
+  );
 
   const refreshConversations = useCallback(() => {
     api.listConversations().then((res) => setConversations(res.conversations));
@@ -70,7 +78,7 @@ export default function App() {
 
   useEffect(() => {
     if (!currentUser) return;
-    refreshDocuments();
+    void refreshDocuments().catch(() => {});
     refreshConversations();
   }, [currentUser, refreshDocuments, refreshConversations]);
 
@@ -113,8 +121,14 @@ export default function App() {
 
   const handleUpload = async (files: File[]): Promise<BatchUploadResponse> => {
     const result = await api.uploadDocuments(files);
-    refreshDocuments();
+    await refreshDocuments();
     return result;
+  };
+
+  const handleLoadSample = async () => {
+    const { items } = await handleUpload([await api.fetchSampleDocument()]);
+    const failed = items.find((item) => item.status === "error");
+    if (failed) throw new Error(failed.error_message ?? "Could not load the sample document.");
   };
 
   const handleDeleteDocument = (docId: string) => {
@@ -123,7 +137,7 @@ export default function App() {
         const next = scope?.filter((id) => id !== docId);
         return next?.length ? next : null;
       });
-      refreshDocuments();
+      void refreshDocuments();
     });
   };
 
@@ -152,16 +166,39 @@ export default function App() {
     });
   };
 
+  const resetToSignedOut = useCallback(() => {
+    cancel();
+    setCurrentUser(null);
+    setDocuments([]);
+    setConversations([]);
+    setMessages([]);
+    setDocScope(null);
+    setActiveConversationId(newConversationId());
+  }, [cancel]);
+
   const handleLogout = () => {
     cancel();
-    void api.logout().then(() => {
-      setCurrentUser(null);
-      setDocuments([]);
-      setConversations([]);
-      setMessages([]);
-      setDocScope(null);
-      setActiveConversationId(newConversationId());
-    });
+    void api.logout().then(resetToSignedOut);
+  };
+
+  // Only while signed in: a 401 from the first load or a wrong password isn't an expiry.
+  useEffect(() => {
+    if (!currentUser) return;
+    const handleExpired = () => {
+      setAuthNotice(
+        demoMode
+          ? "The demo restarted and its data was cleared. Please start again."
+          : "Your session has ended. Please sign in again."
+      );
+      resetToSignedOut();
+    };
+    window.addEventListener(api.SESSION_EXPIRED_EVENT, handleExpired);
+    return () => window.removeEventListener(api.SESSION_EXPIRED_EVENT, handleExpired);
+  }, [currentUser, demoMode, resetToSignedOut]);
+
+  const handleAuthenticated = (user: UserPublic) => {
+    setAuthNotice(null);
+    setCurrentUser(user);
   };
 
   if (!authChecked) {
@@ -169,7 +206,9 @@ export default function App() {
   }
 
   if (!currentUser) {
-    return <AuthScreen onAuthenticated={setCurrentUser} />;
+    return (
+      <AuthScreen onAuthenticated={handleAuthenticated} demoMode={demoMode} notice={authNotice} />
+    );
   }
 
   return (
@@ -212,6 +251,16 @@ export default function App() {
             className="h-6"
           />
         </header>
+        {demoMode && (
+          <p
+            role="note"
+            className="border-b border-border-light bg-amber-50 px-3 py-1.5 text-center text-xs
+              text-amber-900 dark:border-border-dark dark:bg-amber-950/40 dark:text-amber-200"
+          >
+            Demo: accounts, chats, and files are erased regularly, and your documents' text is sent
+            to Google Gemini. Please don't upload anything private.
+          </p>
+        )}
         <main className="min-h-0 flex-1">
           <ChatView
             key={activeConversationId}
@@ -220,6 +269,7 @@ export default function App() {
             isStreaming={pendingTurn !== null}
             hasDocuments={documents.length > 0}
             onSend={handleSend}
+            onLoadSample={handleLoadSample}
           />
         </main>
       </div>

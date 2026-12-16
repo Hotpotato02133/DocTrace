@@ -117,4 +117,9 @@ async def chat_stream(
         finally:
             await worker
 
-    return StreamingResponse(event_source(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_source(),
+        media_type="text/event-stream",
+        # Keep hosting proxies from holding the stream back until it's complete.
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

@@ -124,14 +124,15 @@ def _load_flashrank_model(model_name: str, cache_dir: str, threads: int) -> Rank
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
     logger.info("Loading FlashRank ONNX reranker", extra={"model_name": model_name})
     ranker = Ranker(model_name=model_name, cache_dir=cache_dir, log_level="WARNING")
+    # FlashRank exposes no session options, so swap in a session that has them.
+    options = ort.SessionOptions()
+    options.enable_cpu_mem_arena = False  # Return memory after each batch
     if threads:
-        # FlashRank has no thread setting, so swap in a session that does.
-        options = ort.SessionOptions()
         options.intra_op_num_threads = threads
         options.inter_op_num_threads = 1
-        ranker.session = ort.InferenceSession(
-            str(ranker.model_dir / model_file_map[model_name]), sess_options=options
-        )
+    ranker.session = ort.InferenceSession(
+        str(ranker.model_dir / model_file_map[model_name]), sess_options=options
+    )
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
     logger.info(
         "FlashRank ONNX reranker loaded",
@@ -185,8 +186,14 @@ class FlashRankReranker:
 
         try:
             start = time.perf_counter()
-            request = RerankRequest(query=query, passages=passages)
-            ranked_raw = self.ranker.rerank(request)
+            # Each passage is scored on its own, so batching changes memory, not results.
+            ranker = self.ranker
+            batch_size = settings.rerank_batch_size
+            ranked_raw: list[dict[str, Any]] = []
+            for i in range(0, len(passages), batch_size):
+                batch = passages[i : i + batch_size]
+                ranked_raw.extend(ranker.rerank(RerankRequest(query=query, passages=batch)))
+            ranked_raw.sort(key=lambda item: float(item["score"]), reverse=True)
             elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
         except RetrievalError:
             raise

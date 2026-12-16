@@ -228,6 +228,14 @@ class TestStoresAndPipeline:
         assert pipeline.bm25_store.count() == 0
         assert pipeline.list_documents() == []
 
+    def test_overlong_document_is_rejected_before_embedding(self, tmp_path: Path) -> None:
+        pipeline, embedder = self._make_pipeline(tmp_path)
+        pipeline.cfg = pipeline.cfg.model_copy(update={"max_chunks_per_document": 2})
+        with pytest.raises(FileValidationError):
+            pipeline.ingest_bytes("long.txt", b"A sentence about citations. " * 500)
+        assert embedder.embed_doc_calls == 0
+        assert pipeline.list_documents() == []
+
     def test_rollback_keeps_stores_consistent_on_bm25_failure(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

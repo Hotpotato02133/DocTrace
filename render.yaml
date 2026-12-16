@@ -16,6 +16,8 @@ services:
       # Every visitor shares one Gemini quota and one 512 MB server
       - key: DAILY_QUERY_LIMIT
         value: "200"
+      - key: MAX_CHUNKS_PER_DOCUMENT
+        value: "80" # About 20 pages; takes up to 90 seconds to index
       - key: MAX_FILE_SIZE_MB
         value: "2"
       - key: MAX_WORKSPACE_SIZE_MB

@@ -10,7 +10,7 @@ import pymupdf
 import pytest
 from google.genai import errors
 
-from app.config import Settings
+from app.config import Settings, settings
 from app.core.exceptions import (
     ConfigurationError,
     GenerationError,
@@ -213,6 +213,32 @@ class TestHybridSearchMultiDoc:
 
 class TestFlashRankSingleton:
     """Verify real FlashRank ONNX cross-encoder loads once and reranks accurately on CPU."""
+
+    def test_batched_scores_match_scoring_all_at_once(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        candidates = [
+            RankedChunk(
+                chunk=ChunkMetadata(
+                    doc_id="d" * 64,
+                    filename="a.txt",
+                    page_number=1,
+                    chunk_index=i,
+                    text=f"Section {i}. " + "Refunds are issued within 14 days. " * (i + 1),
+                ),
+                rrf_score=0.1,
+            )
+            for i in range(9)
+        ]
+        ranked = {}
+        for size in (100, 4):
+            monkeypatch.setattr(settings, "rerank_batch_size", size)
+            ranked[size] = get_reranker_service().rerank("refund days", candidates, top_n=9)
+        whole, batched = ranked[100], ranked[4]
+        assert [r.chunk.chunk_index for r in batched] == [r.chunk.chunk_index for r in whole]
+        assert [r.rerank_score for r in batched] == pytest.approx(
+            [r.rerank_score for r in whole], abs=1e-3
+        )
 
     def test_flashrank_singleton_reranks_relevant_passage_first(self) -> None:
         r1 = get_reranker_service()

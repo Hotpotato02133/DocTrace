@@ -63,7 +63,7 @@ jobs:
       - name: Start the container with 512 MB and 0.1 CPU
         run: >
           docker run -d --name doctrace --memory 512m --memory-swap 512m --cpus 0.1
-          -e PORT=10000 -e DEMO_MODE=true -p 7860:10000 doctrace
+          -e PORT=10000 -e DEMO_MODE=true -e MAX_CHUNKS_PER_DOCUMENT=80 -p 7860:10000 doctrace
       - name: Use the app as a demo visitor
         run: |
           python3 tests/smoke_container.py http://localhost:7860
@@ -72,6 +72,7 @@ jobs:
         if: always()
         run: |
           docker inspect doctrace --format 'OOM killed: {{.State.OOMKilled}}, restarts: {{.RestartCount}}, running: {{.State.Running}}'
+          test "$(docker inspect doctrace --format '{{.State.OOMKilled}}')" = false
           docker exec doctrace sh -c 'echo "Peak: $(($(cat /sys/fs/cgroup/memory.peak) / 1048576)) MB"; grep -E "^(anon|file) " /sys/fs/cgroup/memory.stat; cat /sys/fs/cgroup/memory.events'
       - name: Container logs
         if: failure()

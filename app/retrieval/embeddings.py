@@ -44,7 +44,12 @@ def _load_fastembed_model(
     kwargs: dict[str, str] = {}
     if cache_dir:
         kwargs["cache_dir"] = cache_dir
-    model = TextEmbedding(model_name=model_name, threads=threads, **kwargs)
+    model = TextEmbedding(
+        model_name=model_name,
+        threads=threads,
+        enable_cpu_mem_arena=False,  # Return memory after each batch instead of hoarding it
+        **kwargs,
+    )
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
     logger.info(
         "FastEmbed ONNX model loaded",

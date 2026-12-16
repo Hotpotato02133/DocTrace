@@ -19,6 +19,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     ENVIRONMENT=production \
     ONNX_THREADS=1 \
+    MALLOC_ARENA_MAX=2 \
     PYTHONPATH=/app \
     HF_HOME=/app/.cache/huggingface \
     HF_HUB_DISABLE_XET=1 \

@@ -79,6 +79,12 @@ class Settings(BaseSettings):
         le=256,
         description="Chunks embedded at once. Memory grows with this; speed barely changes.",
     )
+    rerank_batch_size: int = Field(
+        default=4,
+        ge=1,
+        le=100,
+        description="Candidate chunks scored at once by the reranker; bounds peak memory.",
+    )
     onnx_threads: int = Field(
         default=0,
         ge=0,
@@ -144,6 +150,14 @@ class Settings(BaseSettings):
         ge=1,
         le=2000,
         description="Maximum allowed page count per PDF upload.",
+    )
+    max_chunks_per_document: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Longest document accepted, in chunks (0 = unlimited). File size says little about "
+            "text length, and indexing time grows with text, so slow hosts should set this."
+        ),
     )
     rate_limit_queries_per_minute: int = Field(
         default=10,

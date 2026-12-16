@@ -72,10 +72,14 @@ def main() -> None:
     timed("Second question (search + rerank)", lambda: ask("When are beans roasted?"))
     pages = "\n\n".join(
         f"Section {i}. " + "The roastery logs every batch and cites the page it came from. " * 11
-        for i in range(120)
+        for i in range(70)
     )
-    timed(f"Upload {len(pages) // 1000} KB document", lambda: upload("large.txt", pages.encode()))
-    timed("Question with both documents", lambda: ask("What does section 42 say about batches?"))
+    # Several visitors, each with a near-maximum document, to check memory stays bounded
+    for visitor in range(1, 4):
+        timed(f"Visitor {visitor}: guest account", lambda: call("/api/auth/guest", b""))
+        timed(f"Visitor {visitor}: {len(pages) // 1000} KB upload", lambda: upload("large.txt", pages.encode()))
+        for question in ("What does section 42 say about batches?", "Who logs every batch?"):
+            timed(f"Visitor {visitor}: question", lambda: ask(question))
 
 
 if __name__ == "__main__":

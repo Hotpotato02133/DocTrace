@@ -29,6 +29,7 @@ Later pushes to `main` deploy automatically once CI passes.
   minute or more while it starts.
 - **Data resets:** accounts, chats, and documents are erased whenever it stops or redeploys.
   The app shows visitors a notice.
-- **Speed:** the free plan has a tenth of a CPU, so uploads and answers are slow.
+- **Speed:** the free plan has a tenth of a CPU, so a 20-page document takes
+  over a minute to index. Longer ones are refused (`MAX_CHUNKS_PER_DOCUMENT`).
 - **Daily limit:** all visitors share `DAILY_QUERY_LIMIT` questions a day. The count is kept in
   memory, so it also resets on restart; Gemini's own free quota is the firm limit.

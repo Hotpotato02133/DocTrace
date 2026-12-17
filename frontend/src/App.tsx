@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import AuthScreen from "./components/AuthScreen";
 import Sidebar from "./components/Sidebar";
 import ChatView from "./components/ChatView";
-import { useChatStream } from "./hooks/useChatStream";
+import { useChatStream, type PendingTurn } from "./hooks/useChatStream";
 import * as api from "./lib/api";
 import type {
   BatchUploadResponse,
@@ -44,7 +44,10 @@ export default function App() {
   const [activeConversationId, setActiveConversationId] = useState<string>(newConversationId());
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [docScope, setDocScope] = useState<string[] | null>(null);
-  const [highlightedSourceKey, setHighlightedSourceKey] = useState<string | null>(null);
+
+  // Read by stream callbacks, which outlive the render they were created in.
+  const activeConversationIdRef = useRef(activeConversationId);
+  activeConversationIdRef.current = activeConversationId;
 
   // Mobile slide-in drawer visibility, and the desktop-only icon-rail
   // collapse. Kept separate: collapsing on desktop never affects mobile,
@@ -71,26 +74,40 @@ export default function App() {
     refreshConversations();
   }, [currentUser, refreshDocuments, refreshConversations]);
 
-  const { streamingText, isStreaming, send } = useChatStream({
-    onDone: (result) => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: result.answer,
-          sources: result.verified_sources,
-          standalone_query: result.standalone_query,
-        },
-      ]);
+  // The user may have switched chats since asking. The server saves finished turns, so
+  // one that belongs to another conversation is simply loaded when it's next opened.
+  const appendTurn = (turn: PendingTurn, reply: ChatMessage) => {
+    if (turn.conversationId !== activeConversationIdRef.current) return;
+    setMessages((prev) => [...prev, { role: "user", content: turn.question }, reply]);
+  };
+
+  const { streamingText, pendingTurn, send, cancel } = useChatStream({
+    onDone: (result, turn) => {
+      appendTurn(turn, {
+        role: "assistant",
+        content: result.answer,
+        sources: result.verified_sources,
+        standalone_query: result.standalone_query,
+      });
       refreshConversations();
     },
-    onError: (message) => {
-      setMessages((prev) => [...prev, { role: "assistant", content: message, sources: [] }]);
+    onError: (message, turn) => {
+      appendTurn(turn, { role: "assistant", content: message, sources: [] });
     },
   });
 
+  // The in-flight question isn't in `messages` until its answer completes, so leaving
+  // the conversation and coming back still shows it.
+  const isActiveStreaming = pendingTurn?.conversationId === activeConversationId;
+  const visibleMessages = useMemo<ChatMessage[]>(
+    () =>
+      pendingTurn && isActiveStreaming
+        ? [...messages, { role: "user", content: pendingTurn.question }]
+        : messages,
+    [messages, pendingTurn, isActiveStreaming]
+  );
+
   const handleSend = (question: string) => {
-    setMessages((prev) => [...prev, { role: "user", content: question }]);
     void send(question, activeConversationId, docScope);
   };
 
@@ -101,13 +118,18 @@ export default function App() {
   };
 
   const handleDeleteDocument = (docId: string) => {
-    void api.deleteDocument(docId).then(refreshDocuments);
+    void api.deleteDocument(docId).then(() => {
+      setDocScope((scope) => {
+        const next = scope?.filter((id) => id !== docId);
+        return next?.length ? next : null;
+      });
+      refreshDocuments();
+    });
   };
 
   const handleNewChat = () => {
     setActiveConversationId(newConversationId());
     setMessages([]);
-    setHighlightedSourceKey(null);
     setMobileSidebarOpen(false);
   };
 
@@ -115,12 +137,13 @@ export default function App() {
     api.getConversation(conversationId).then((detail) => {
       setActiveConversationId(conversationId);
       setMessages(detail.messages);
-      setHighlightedSourceKey(null);
       setMobileSidebarOpen(false);
     });
   };
 
   const handleDeleteConversation = (conversationId: string) => {
+    // Otherwise the finished answer would recreate the conversation on the server.
+    if (pendingTurn?.conversationId === conversationId) cancel();
     api.deleteConversation(conversationId).then(() => {
       refreshConversations();
       if (conversationId === activeConversationId) {
@@ -129,20 +152,14 @@ export default function App() {
     });
   };
 
-  const handleCiteClick = (key: string) => {
-    setHighlightedSourceKey(key);
-    const el = document.getElementById(`source-card-${key}`);
-    el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  };
-
   const handleLogout = () => {
+    cancel();
     void api.logout().then(() => {
       setCurrentUser(null);
       setDocuments([]);
       setConversations([]);
       setMessages([]);
       setDocScope(null);
-      setHighlightedSourceKey(null);
       setActiveConversationId(newConversationId());
     });
   };
@@ -197,13 +214,12 @@ export default function App() {
         </header>
         <main className="min-h-0 flex-1">
           <ChatView
-            messages={messages}
-            streamingText={streamingText}
-            isStreaming={isStreaming}
+            key={activeConversationId}
+            messages={visibleMessages}
+            streamingText={isActiveStreaming ? streamingText : null}
+            isStreaming={pendingTurn !== null}
             hasDocuments={documents.length > 0}
-            highlightedKey={highlightedSourceKey}
             onSend={handleSend}
-            onCiteClick={handleCiteClick}
           />
         </main>
       </div>

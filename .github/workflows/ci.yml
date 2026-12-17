@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests and offline RAG evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.cache/fastembed
+      FLASHRANK_CACHE_DIR: ${{ github.workspace }}/.cache/flashrank
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11" # Matches the Dockerfile
+          cache: pip
+      - name: Cache ONNX models
+        uses: actions/cache@v6
+        with:
+          path: .cache
+          key: onnx-models-${{ hashFiles('requirements.txt', 'app/config.py') }}
+      - run: pip install -r requirements.txt
+      # Includes the golden-dataset evaluation, using a stub LLM and the real ONNX models
+      - run: python -m pytest
+
+  frontend:
+    name: Frontend type check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20" # Matches the Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  docker:
+    name: Docker image builds and starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t doctrace .
+      - name: Start the container and check it serves the app
+        run: |
+          docker run -d --name doctrace -p 7860:7860 doctrace
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:7860/api/health && break
+            sleep 2
+          done
+          curl -sf http://localhost:7860/api/health
+          curl -sf http://localhost:7860/ | grep -q '<div id="root">'
+      - name: Container logs
+        if: failure()
+        run: docker logs doctrace

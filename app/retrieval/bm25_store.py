@@ -20,7 +20,7 @@ from rank_bm25 import BM25Okapi
 from app.config import settings
 from app.core.exceptions import RetrievalError
 from app.core.logging_config import get_logger
-from app.core.schemas import ChunkMetadata
+from app.core.schemas import LOCAL_OWNER_ID, ChunkMetadata
 from app.retrieval.vector_store import SearchResult
 
 logger = get_logger("retrieval.bm25_store")
@@ -128,10 +128,11 @@ class BM25Store:
         self,
         query: str,
         *,
+        owner_id: str = LOCAL_OWNER_ID,
         top_k: int | None = None,
         doc_ids: Sequence[str] | None = None,
     ) -> list[SearchResult]:
-        """Return up to `top_k` highest-scoring keyword matches (score > 0)."""
+        """Return `owner_id`'s `top_k` highest-scoring keyword matches (score > 0)."""
         with self._lock:
             if not self._chunks or self._bm25 is None:
                 return []
@@ -147,7 +148,7 @@ class BM25Store:
             scored_hits: list[tuple[float, ChunkMetadata]] = []
             for chunk, score in zip(self._chunks, scores):
                 numeric_score = float(score)
-                if numeric_score <= 0.0:
+                if numeric_score <= 0.0 or chunk.owner_id != owner_id:
                     continue
                 if allowed_docs is not None and chunk.doc_id not in allowed_docs:
                     continue
@@ -159,11 +160,13 @@ class BM25Store:
             for score, chunk in scored_hits[:k]
         ]
 
-    def delete_by_doc_id(self, doc_id: str) -> int:
-        """Purge all BM25 entries belonging to `doc_id` and persist to disk."""
+    def delete_by_doc_id(self, doc_id: str, *, owner_id: str = LOCAL_OWNER_ID) -> int:
+        """Purge `owner_id`'s BM25 entries for `doc_id` and persist to disk."""
         with self._lock:
             before = len(self._chunks)
-            self._chunks = [c for c in self._chunks if c.doc_id != doc_id]
+            self._chunks = [
+                c for c in self._chunks if c.doc_id != doc_id or c.owner_id != owner_id
+            ]
             removed = before - len(self._chunks)
             if removed > 0:
                 self._rebuild_index()
@@ -174,15 +177,13 @@ class BM25Store:
                 )
             return removed
 
-    def clear(self) -> None:
-        """Remove all BM25 entries and remove the on-disk index file."""
+    def clear(self, *, owner_id: str = LOCAL_OWNER_ID) -> None:
+        """Remove every BM25 entry belonging to `owner_id` and persist to disk."""
         with self._lock:
-            self._chunks = []
-            self._tokenized_corpus = []
-            self._bm25 = None
-            if self.index_path.exists():
-                self.index_path.unlink(missing_ok=True)
-            logger.info("Cleared BM25 index")
+            self._chunks = [c for c in self._chunks if c.owner_id != owner_id]
+            self._rebuild_index()
+            self._save()
+            logger.info("Cleared owner's BM25 entries")
 
     def count(self) -> int:
         """Return the number of chunks currently indexed in BM25."""

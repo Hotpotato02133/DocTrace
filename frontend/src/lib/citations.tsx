@@ -1,48 +1,84 @@
-import type { ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 // Mirrors app/generation/citation_parser.py's CITATION_PATTERN.
 const CITATION_PATTERN = /\[\s*Source\s*:\s*([^,[\]]+?)\s*,\s*(?:p\.?|page)\s*(\d+)\s*\]/gi;
+const CITATION_HREF = /^#cite-(\d+)-(.+)$/;
 
 export function sourceKey(filename: string, page: number): string {
   return `${filename.trim().toLowerCase()}::${page}`;
 }
 
-/**
- * Splits `text` on `[Source: filename, p. X]` tags, rendering each as a
- * clickable Emerald pill that reports its `sourceKey` to `onCiteClick`.
- */
-export function renderWithCitations(
-  text: string,
-  onCiteClick: (key: string) => void,
-  highlightedKey: string | null
-): ReactNode[] {
-  const nodes: ReactNode[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  let keyCounter = 0;
+/** Rewrites citation tags as Markdown links so they survive Markdown parsing. */
+function citationsToLinks(text: string): string {
+  return text.replace(CITATION_PATTERN, (_tag, filename: string, page: string) => {
+    // encodeURIComponent leaves parentheses alone, but they would end the link early.
+    const encoded = encodeURIComponent(filename).replace(/\(/g, "%28").replace(/\)/g, "%29");
+    return `[source](#cite-${page}-${encoded})`;
+  });
+}
 
-  CITATION_PATTERN.lastIndex = 0;
-  while ((match = CITATION_PATTERN.exec(text)) !== null) {
-    const [full, filename, pageStr] = match;
-    if (match.index > lastIndex) {
-      nodes.push(text.slice(lastIndex, match.index));
-    }
-    const page = Number(pageStr);
-    const key = sourceKey(filename, page);
-    nodes.push(
-      <span
-        key={`cite-${keyCounter++}`}
-        className={`citation-pill ${highlightedKey === key ? "is-highlighted" : ""}`}
-        onClick={() => onCiteClick(key)}
-        title={`${filename.trim()}, p. ${page}`}
+function parseCitationHref(href: string | undefined): { filename: string; page: number } | null {
+  const match = href?.match(CITATION_HREF);
+  if (!match) return null;
+  try {
+    return { page: Number(match[1]), filename: decodeURIComponent(match[2]) };
+  } catch {
+    return null;
+  }
+}
+
+interface AnswerMarkdownProps {
+  text: string;
+  /** Keys of sources the backend verified. Citations outside this set (including every
+   *  citation while an answer is still streaming) render as neutral, unclickable pills. */
+  verifiedKeys?: Set<string>;
+  highlightedKey?: string | null;
+  onCiteClick?: (key: string) => void;
+}
+
+export function AnswerMarkdown({
+  text,
+  verifiedKeys,
+  highlightedKey = null,
+  onCiteClick,
+}: AnswerMarkdownProps) {
+  return (
+    <div className="answer-markdown">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        // Loading an image sends a request to whatever host the answer names, so a
+        // malicious document could use one to leak conversation contents.
+        disallowedElements={["img"]}
+        components={{
+          a: ({ href, children }) => {
+            const citation = parseCitationHref(href);
+            if (!citation) {
+              return (
+                <a href={href} target="_blank" rel="noopener noreferrer">
+                  {children}
+                </a>
+              );
+            }
+            const key = sourceKey(citation.filename, citation.page);
+            const label = `Source: ${citation.filename}, p. ${citation.page}`;
+            if (!verifiedKeys?.has(key)) {
+              return <span className="citation-pill is-pending">{label}</span>;
+            }
+            return (
+              <button
+                type="button"
+                className={`citation-pill ${highlightedKey === key ? "is-highlighted" : ""}`}
+                onClick={() => onCiteClick?.(key)}
+              >
+                {label}
+              </button>
+            );
+          },
+        }}
       >
-        Source: {filename.trim()}, p. {page}
-      </span>
-    );
-    lastIndex = match.index + full.length;
-  }
-  if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
-  }
-  return nodes;
+        {citationsToLinks(text)}
+      </ReactMarkdown>
+    </div>
+  );
 }

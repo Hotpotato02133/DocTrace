@@ -9,12 +9,24 @@ from app.api.schemas import DeleteResponse, LoginRequest, SignupRequest, UserPub
 from app.api.services import BackendServices
 from app.core.auth_store import UserRecord
 from app.core.exceptions import AuthenticationError
+from app.core.security import compute_sha256
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _is_https(request: Request) -> bool:
     return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+
+def _limit_by_address(request: Request, services: BackendServices) -> None:
+    address = request.client.host if request.client else "unknown"
+    services.rate_limiter.check_and_record(address, "auth_address")
+
+
+def _limit_by_email(email: str, services: BackendServices) -> None:
+    # Hashed because the limiter logs its key, and emails don't belong in logs.
+    key = compute_sha256(email.strip().lower().encode("utf-8"))
+    services.rate_limiter.check_and_record(key, "login")
 
 
 def _set_auth_cookie(response: Response, request: Request, raw_token: str) -> None:
@@ -42,6 +54,7 @@ def signup(
     response: Response,
     services: BackendServices = Depends(get_services),
 ) -> UserPublic:
+    _limit_by_address(request, services)
     user = services.auth_store.create_user(payload.email, payload.password, payload.display_name)
     raw_token = services.auth_store.create_session(user.id, ttl_seconds=AUTH_COOKIE_MAX_AGE)
     _set_auth_cookie(response, request, raw_token)
@@ -55,6 +68,8 @@ def login(
     response: Response,
     services: BackendServices = Depends(get_services),
 ) -> UserPublic:
+    _limit_by_address(request, services)
+    _limit_by_email(payload.email, services)
     user = services.auth_store.verify_password(payload.email, payload.password)
     if user is None:
         raise AuthenticationError(

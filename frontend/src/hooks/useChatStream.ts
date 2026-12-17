@@ -2,9 +2,15 @@ import { useCallback, useRef, useState } from "react";
 import { streamChat } from "../lib/api";
 import type { ChatDoneEvent } from "../types/api";
 
+/** The question being answered, and the conversation it was asked in. */
+export interface PendingTurn {
+  conversationId: string;
+  question: string;
+}
+
 interface UseChatStreamOptions {
-  onDone?: (result: ChatDoneEvent) => void;
-  onError?: (message: string) => void;
+  onDone?: (result: ChatDoneEvent, turn: PendingTurn) => void;
+  onError?: (message: string, turn: PendingTurn) => void;
 }
 
 /**
@@ -14,14 +20,15 @@ interface UseChatStreamOptions {
  */
 export function useChatStream({ onDone, onError }: UseChatStreamOptions = {}) {
   const [streamingText, setStreamingText] = useState<string | null>(null);
-  const [isStreaming, setIsStreaming] = useState(false);
+  const [pendingTurn, setPendingTurn] = useState<PendingTurn | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const send = useCallback(
     async (question: string, conversationId: string, docIds: string[] | null) => {
       const controller = new AbortController();
       abortRef.current = controller;
-      setIsStreaming(true);
+      const turn = { conversationId, question };
+      setPendingTurn(turn);
       setStreamingText("");
       try {
         for await (const evt of streamChat(
@@ -32,20 +39,25 @@ export function useChatStream({ onDone, onError }: UseChatStreamOptions = {}) {
             setStreamingText(evt.data.text);
           } else if (evt.event === "done") {
             setStreamingText(null);
-            onDone?.(evt.data);
+            setPendingTurn(null);
+            onDone?.(evt.data, turn);
           } else if (evt.event === "error") {
             setStreamingText(null);
-            onError?.(evt.data.message);
+            setPendingTurn(null);
+            onError?.(evt.data.message, turn);
           }
         }
       } catch (err) {
         setStreamingText(null);
         if (!(err instanceof DOMException && err.name === "AbortError")) {
-          onError?.(err instanceof Error ? err.message : "Something went wrong.");
+          onError?.(err instanceof Error ? err.message : "Something went wrong.", turn);
         }
       } finally {
-        setIsStreaming(false);
-        abortRef.current = null;
+        // A cancelled stream can finish after a newer one has started.
+        if (abortRef.current === controller) {
+          setPendingTurn(null);
+          abortRef.current = null;
+        }
       }
     },
     [onDone, onError]
@@ -55,5 +67,5 @@ export function useChatStream({ onDone, onError }: UseChatStreamOptions = {}) {
     abortRef.current?.abort();
   }, []);
 
-  return { streamingText, isStreaming, send, cancel };
+  return { streamingText, pendingTurn, send, cancel };
 }

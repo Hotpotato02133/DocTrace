@@ -72,12 +72,24 @@ def format_context_block(chunks: Sequence[ChunkMetadata | RankedChunk]) -> str:
 def build_grounded_user_prompt(
     question: str,
     chunks: Sequence[ChunkMetadata | RankedChunk],
+    *,
+    standalone_query: str | None = None,
 ) -> str:
-    """Construct the grounded user message combining XML `<context>` and the question."""
+    """Construct the grounded user message combining XML `<context>` and the question.
+
+    The model never sees the chat history, so a follow-up like "how many of those?" is
+    ambiguous to it. `standalone_query` is the rewritten question with references resolved.
+    """
     context_xml = format_context_block(chunks)
+    question_block = f"Question: {question.strip()}"
+    if standalone_query and standalone_query.strip() != question.strip():
+        question_block += (
+            "\n\nThis question follows up on an earlier conversation. "
+            f"On its own, it means: {standalone_query.strip()}"
+        )
     return (
         f"{context_xml}\n\n"
-        f"Question: {question.strip()}\n\n"
+        f"{question_block}\n\n"
         "Answer using ONLY the provided context above, citing every claim as [Source: filename, p. X]:"
     )
 

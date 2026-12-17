@@ -13,7 +13,7 @@ from chromadb.api.models.Collection import Collection
 from app.config import settings
 from app.core.exceptions import RetrievalError
 from app.core.logging_config import get_logger
-from app.core.schemas import ChunkMetadata
+from app.core.schemas import LOCAL_OWNER_ID, ChunkMetadata
 
 logger = get_logger("retrieval.vector_store")
 
@@ -90,22 +90,20 @@ class ChromaVectorStore:
         self,
         query_embedding: Sequence[float],
         *,
+        owner_id: str = LOCAL_OWNER_ID,
         top_k: int | None = None,
         doc_ids: Sequence[str] | None = None,
     ) -> list[SearchResult]:
-        """Return up to `top_k` semantically similar chunks with cosine similarity scores."""
+        """Return up to `top_k` of `owner_id`'s most similar chunks with cosine scores."""
         total = self.count()
         if total == 0:
             return []
 
         k = min(top_k or settings.retrieval_top_k, total)
-        where_filter: dict[str, Any] | None = None
+        where_filter: dict[str, Any] = {"owner_id": owner_id}
         if doc_ids:
             unique_ids = list(dict.fromkeys(doc_ids))
-            if len(unique_ids) == 1:
-                where_filter = {"doc_id": unique_ids[0]}
-            else:
-                where_filter = {"doc_id": {"$in": unique_ids}}
+            where_filter = {"$and": [where_filter, {"doc_id": {"$in": unique_ids}}]}
 
         try:
             raw = self._collection.query(
@@ -132,6 +130,7 @@ class ChromaVectorStore:
             chunk = ChunkMetadata(
                 chunk_id=str(meta.get("chunk_id", chunk_id)),
                 doc_id=str(meta["doc_id"]),
+                owner_id=str(meta["owner_id"]),
                 filename=str(meta["filename"]),
                 page_number=int(meta["page_number"]),
                 chunk_index=int(meta["chunk_index"]),
@@ -145,10 +144,12 @@ class ChromaVectorStore:
 
         return results
 
-    def delete_by_doc_id(self, doc_id: str) -> int:
-        """Delete all chunks belonging to `doc_id` and return the count removed."""
+    def delete_by_doc_id(self, doc_id: str, *, owner_id: str = LOCAL_OWNER_ID) -> int:
+        """Delete `owner_id`'s chunks for `doc_id` and return the count removed."""
         try:
-            existing = self._collection.get(where={"doc_id": doc_id}, include=[])
+            existing = self._collection.get(
+                where={"$and": [{"owner_id": owner_id}, {"doc_id": doc_id}]}, include=[]
+            )
             ids = existing.get("ids") or []
             if not ids:
                 return 0
@@ -164,12 +165,11 @@ class ChromaVectorStore:
                 user_message="Could not remove document vectors from storage.",
             ) from exc
 
-    def clear(self) -> None:
-        """Delete all vectors in the collection and recreate an empty collection."""
+    def clear(self, *, owner_id: str = LOCAL_OWNER_ID) -> None:
+        """Delete every vector belonging to `owner_id`."""
         try:
-            self._client.delete_collection(name=self.collection_name)
-            self._collection = self._get_or_create_collection()
-            logger.info("Cleared ChromaDB collection", extra={"collection": self.collection_name})
+            self._collection.delete(where={"owner_id": owner_id})
+            logger.info("Cleared owner's vectors", extra={"collection": self.collection_name})
         except Exception as exc:
             raise RetrievalError(
                 f"Failed to clear ChromaDB collection: {exc}",

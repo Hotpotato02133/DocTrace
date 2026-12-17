@@ -141,6 +141,19 @@ class Settings(BaseSettings):
         description="Maximum document uploads allowed per session per minute.",
     )
 
+    rate_limit_logins_per_minute: int = Field(
+        default=10,
+        ge=1,
+        le=120,
+        description="Maximum login attempts allowed per email address per minute.",
+    )
+    rate_limit_auth_per_address_per_minute: int = Field(
+        default=30,
+        ge=1,
+        le=600,
+        description="Maximum login + signup attempts per client IP address per minute.",
+    )
+
     # --- Local Storage Paths ---
     data_dir: Path = Field(
         default=Path("data"),

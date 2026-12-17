@@ -80,6 +80,8 @@ def build_backend_services(
     rate_limiter = SessionRateLimiter(
         queries_per_minute=active_cfg.rate_limit_queries_per_minute,
         uploads_per_minute=active_cfg.rate_limit_uploads_per_minute,
+        logins_per_minute=active_cfg.rate_limit_logins_per_minute,
+        auth_per_address_per_minute=active_cfg.rate_limit_auth_per_address_per_minute,
     )
     chat_history_store = ChatHistoryStore(
         db_path=active_cfg.resolved_data_dir / "chat_history.db",

@@ -79,12 +79,6 @@ class Settings(BaseSettings):
         le=256,
         description="Chunks embedded at once. Memory grows with this; speed barely changes.",
     )
-    rerank_batch_size: int = Field(
-        default=4,
-        ge=1,
-        le=100,
-        description="Candidate chunks scored at once by the reranker; bounds peak memory.",
-    )
     onnx_threads: int = Field(
         default=0,
         ge=0,

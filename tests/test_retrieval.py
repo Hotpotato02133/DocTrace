@@ -10,7 +10,7 @@ import pymupdf
 import pytest
 from google.genai import errors
 
-from app.config import Settings, settings
+from app.config import Settings
 from app.core.exceptions import (
     ConfigurationError,
     GenerationError,
@@ -214,9 +214,7 @@ class TestHybridSearchMultiDoc:
 class TestFlashRankSingleton:
     """Verify real FlashRank ONNX cross-encoder loads once and reranks accurately on CPU."""
 
-    def test_batched_scores_match_scoring_all_at_once(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_score_does_not_depend_on_other_candidates(self) -> None:
         candidates = [
             RankedChunk(
                 chunk=ChunkMetadata(
@@ -228,17 +226,15 @@ class TestFlashRankSingleton:
                 ),
                 rrf_score=0.1,
             )
-            for i in range(9)
+            for i in range(5)
         ]
-        ranked = {}
-        for size in (100, 4):
-            monkeypatch.setattr(settings, "rerank_batch_size", size)
-            ranked[size] = get_reranker_service().rerank("refund days", candidates, top_n=9)
-        whole, batched = ranked[100], ranked[4]
-        assert [r.chunk.chunk_index for r in batched] == [r.chunk.chunk_index for r in whole]
-        assert [r.rerank_score for r in batched] == pytest.approx(
-            [r.rerank_score for r in whole], abs=1e-3
-        )
+        reranker = get_reranker_service()
+        together = reranker.rerank("refund days", candidates, top_n=5)
+        assert len(together) == 5
+        for result in together:
+            original = candidates[result.chunk.chunk_index]
+            [alone] = reranker.rerank("refund days", [original], top_n=1)
+            assert alone.rerank_score == result.rerank_score
 
     def test_flashrank_singleton_reranks_relevant_passage_first(self) -> None:
         r1 = get_reranker_service()

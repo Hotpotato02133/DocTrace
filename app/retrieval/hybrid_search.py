@@ -186,13 +186,13 @@ class FlashRankReranker:
 
         try:
             start = time.perf_counter()
-            # Each passage is scored on its own, so batching changes memory, not results.
+            # One passage at a time. The model is dynamically quantized, so within a batch
+            # each score shifts with the other passages; alone, it depends only on the query
+            # and passage. This also keeps peak memory flat.
             ranker = self.ranker
-            batch_size = settings.rerank_batch_size
             ranked_raw: list[dict[str, Any]] = []
-            for i in range(0, len(passages), batch_size):
-                batch = passages[i : i + batch_size]
-                ranked_raw.extend(ranker.rerank(RerankRequest(query=query, passages=batch)))
+            for passage in passages:
+                ranked_raw.extend(ranker.rerank(RerankRequest(query=query, passages=[passage])))
             ranked_raw.sort(key=lambda item: float(item["score"]), reverse=True)
             elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
         except RetrievalError:

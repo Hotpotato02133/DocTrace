@@ -22,6 +22,7 @@ interface ChatViewProps {
   isStreaming: boolean;
   hasDocuments: boolean;
   onSend: (question: string) => void;
+  onLoadSample: () => Promise<void>;
 }
 
 export default function ChatView({
@@ -30,6 +31,7 @@ export default function ChatView({
   isStreaming,
   hasDocuments,
   onSend,
+  onLoadSample,
 }: ChatViewProps) {
   const [input, setInput] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -91,6 +93,7 @@ export default function ChatView({
         <div className="w-full max-w-3xl">
           <EmptyStateHeader hasDocuments={hasDocuments} />
           <div className="mt-6">{inputBar}</div>
+          {!hasDocuments && <SampleDocumentButton onLoad={onLoadSample} />}
           <EmptyStateSuggestions hasDocuments={hasDocuments} onPick={submit} />
         </div>
       </div>
@@ -165,6 +168,38 @@ function EmptyStateHeader({ hasDocuments }: { hasDocuments: boolean }) {
         Ask complex questions across your documents. Every claim is grounded in your sources with
         verifiable inline citations.
       </p>
+    </div>
+  );
+}
+
+function SampleDocumentButton({ onLoad }: { onLoad: () => Promise<void> }) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleClick = async () => {
+    setError(null);
+    setIsLoading(true);
+    try {
+      await onLoad();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the sample document.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="mt-4 text-center">
+      <button
+        type="button"
+        onClick={() => void handleClick()}
+        disabled={isLoading}
+        className="rounded-full border border-accent px-4 py-2 text-sm font-medium text-accent
+          transition-colors hover:bg-accent/10 disabled:cursor-progress disabled:opacity-60"
+      >
+        {isLoading ? "Indexing the sample document..." : "No file handy? Load a sample document"}
+      </button>
+      {error && <p className="mt-2 text-sm text-red-500">{error}</p>}
     </div>
   );
 }

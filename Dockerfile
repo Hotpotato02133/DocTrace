@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # =============================================================================
-# DocTrace Production Dockerfile (CPU-Only, Hugging Face Spaces Compatible)
+# DocTrace Production Dockerfile (CPU-Only, fits a 512 MB container)
 # Multi-stage: Node builds the React static frontend, Python serves it (and
 # the REST + SSE API) from a single FastAPI/uvicorn process on port 7860.
 # =============================================================================
@@ -18,13 +18,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     ENVIRONMENT=production \
+    ONNX_THREADS=1 \
+    MALLOC_ARENA_MAX=2 \
     PYTHONPATH=/app \
     HF_HOME=/app/.cache/huggingface \
     HF_HUB_DISABLE_XET=1 \
     FASTEMBED_CACHE_PATH=/app/.cache/fastembed \
     FLASHRANK_CACHE_DIR=/app/.cache/flashrank
 
-# Create non-root user (UID 1000 matches Hugging Face Spaces runtime)
+# Create non-root user
 RUN useradd -m -u 1000 appuser
 
 WORKDIR /app
@@ -52,6 +54,7 @@ RUN python -c "from fastembed import TextEmbedding; list(TextEmbedding(model_nam
 EXPOSE 7860
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7860/api/health')" || exit 1
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", 7860)}/api/health')" || exit 1
 
-CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "7860"]
+# Hosts such as Render choose the port through $PORT
+CMD ["sh", "-c", "exec uvicorn app.api.main:app --host 0.0.0.0 --port ${PORT:-7860}"]

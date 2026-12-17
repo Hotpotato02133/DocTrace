@@ -214,6 +214,28 @@ class TestHybridSearchMultiDoc:
 class TestFlashRankSingleton:
     """Verify real FlashRank ONNX cross-encoder loads once and reranks accurately on CPU."""
 
+    def test_score_does_not_depend_on_other_candidates(self) -> None:
+        candidates = [
+            RankedChunk(
+                chunk=ChunkMetadata(
+                    doc_id="d" * 64,
+                    filename="a.txt",
+                    page_number=1,
+                    chunk_index=i,
+                    text=f"Section {i}. " + "Refunds are issued within 14 days. " * (i + 1),
+                ),
+                rrf_score=0.1,
+            )
+            for i in range(5)
+        ]
+        reranker = get_reranker_service()
+        together = reranker.rerank("refund days", candidates, top_n=5)
+        assert len(together) == 5
+        for result in together:
+            original = candidates[result.chunk.chunk_index]
+            [alone] = reranker.rerank("refund days", [original], top_n=1)
+            assert alone.rerank_score == result.rerank_score
+
     def test_flashrank_singleton_reranks_relevant_passage_first(self) -> None:
         r1 = get_reranker_service()
         r2 = get_reranker_service()

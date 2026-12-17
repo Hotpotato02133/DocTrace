@@ -24,6 +24,7 @@ export interface HealthResponse {
   gemini_model: string;
   has_gemini_api_key: boolean;
   indexed_documents: number;
+  demo_mode: boolean;
 }
 
 export interface DocumentRecord {

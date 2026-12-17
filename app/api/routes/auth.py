@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from app.api.dependencies import AUTH_COOKIE_MAX_AGE, AUTH_COOKIE_NAME, get_current_user, get_services
 from app.api.schemas import DeleteResponse, LoginRequest, SignupRequest, UserPublic
@@ -56,6 +58,25 @@ def signup(
 ) -> UserPublic:
     _limit_by_address(request, services)
     user = services.auth_store.create_user(payload.email, payload.password, payload.display_name)
+    raw_token = services.auth_store.create_session(user.id, ttl_seconds=AUTH_COOKIE_MAX_AGE)
+    _set_auth_cookie(response, request, raw_token)
+    return _user_public(user)
+
+
+@router.post("/guest", response_model=UserPublic)
+def guest(
+    request: Request,
+    response: Response,
+    services: BackendServices = Depends(get_services),
+) -> UserPublic:
+    """Create a throwaway account so demo visitors can skip signup (demo mode only)."""
+    if not services.cfg.demo_mode:
+        raise HTTPException(status_code=404, detail="Not found.")
+    _limit_by_address(request, services)
+    # `.invalid` can never be a real address, and nobody learns the password.
+    user = services.auth_store.create_user(
+        f"guest-{secrets.token_hex(8)}@demo.invalid", secrets.token_urlsafe(32), "Guest"
+    )
     raw_token = services.auth_store.create_session(user.id, ttl_seconds=AUTH_COOKIE_MAX_AGE)
     _set_auth_cookie(response, request, raw_token)
     return _user_public(user)

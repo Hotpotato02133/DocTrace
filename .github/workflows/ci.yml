@@ -59,15 +59,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t doctrace .
-      - name: Start the container and check it serves the app
+      # The same limits and port as Render's free plan, which hosts the demo
+      - name: Start the container with 512 MB and 0.1 CPU
+        run: >
+          docker run -d --name doctrace --memory 512m --memory-swap 512m --cpus 0.1
+          -e PORT=10000 -e DEMO_MODE=true -e MAX_CHUNKS_PER_DOCUMENT=80 -p 7860:10000 doctrace
+      - name: Use the app as a demo visitor
         run: |
-          docker run -d --name doctrace -p 7860:7860 doctrace
-          for _ in $(seq 1 60); do
-            curl -sf http://localhost:7860/api/health && break
-            sleep 2
-          done
-          curl -sf http://localhost:7860/api/health
+          python3 tests/smoke_container.py http://localhost:7860
           curl -sf http://localhost:7860/ | grep -q '<div id="root">'
+      - name: Report memory
+        if: always()
+        run: |
+          docker inspect doctrace --format 'OOM killed: {{.State.OOMKilled}}, restarts: {{.RestartCount}}, running: {{.State.Running}}'
+          test "$(docker inspect doctrace --format '{{.State.OOMKilled}}')" = false
+          docker exec doctrace sh -c 'echo "Peak: $(($(cat /sys/fs/cgroup/memory.peak) / 1048576)) MB"; grep -E "^(anon|file) " /sys/fs/cgroup/memory.stat; cat /sys/fs/cgroup/memory.events'
       - name: Container logs
         if: failure()
         run: docker logs doctrace

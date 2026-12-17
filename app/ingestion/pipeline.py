@@ -21,7 +21,7 @@ from typing import Iterator, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import Settings, settings
-from app.core.exceptions import DuplicateDocumentError, IngestionError
+from app.core.exceptions import DuplicateDocumentError, FileValidationError, IngestionError
 from app.core.logging_config import get_logger
 from app.core.schemas import LOCAL_OWNER_ID
 from app.core.security import compute_sha256, validate_uploaded_file
@@ -345,6 +345,17 @@ class IngestionPipeline:
             raise IngestionError(
                 f"Chunker produced zero chunks for {validated.sanitized_filename!r}.",
                 user_message="No indexable text chunks could be created from this document.",
+            )
+
+        max_chunks = self.cfg.max_chunks_per_document
+        if max_chunks and len(chunks) > max_chunks:
+            raise FileValidationError(
+                f"Document has {len(chunks)} chunks, exceeding the limit of {max_chunks}.",
+                user_message=(
+                    "This document is too long for this server. Please upload one with up to "
+                    f"about {max_chunks * self.cfg.chunk_size // 1000},000 characters of text."
+                ),
+                context={"chunk_count": len(chunks), "max_chunks": max_chunks},
             )
 
         embeddings = self.embedding_service.embed_documents([c.text for c in chunks])

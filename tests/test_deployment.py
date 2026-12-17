@@ -27,6 +27,14 @@ class TestDeploymentArtifacts:
         assert "uvicorn" in dockerfile
         assert "app.api.main:app" in dockerfile
         assert "/api/health" in dockerfile
+        assert "ONNX_THREADS=1" in dockerfile
+        assert "${PORT:-7860}" in dockerfile
+
+    def test_render_blueprint_stays_free_and_holds_no_secrets(self) -> None:
+        blueprint = (PROJECT_ROOT / "render.yaml").read_text(encoding="utf-8")
+        assert "plan: free" in blueprint
+        assert "- key: GEMINI_API_KEY\n        sync: false" in blueprint
+        assert "AIza" not in blueprint
 
     def test_dockerignore_excludes_secrets_data_and_local_venvs(self) -> None:
         dockerignore = (PROJECT_ROOT / ".dockerignore").read_text(encoding="utf-8")

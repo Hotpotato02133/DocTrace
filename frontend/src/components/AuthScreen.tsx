@@ -9,9 +9,12 @@ const GeminiOrb = lazy(() => import("./GeminiOrb"));
 
 interface AuthScreenProps {
   onAuthenticated: (user: UserPublic) => void;
+  demoMode: boolean;
+  /** Why the user landed here, e.g. their session ended. */
+  notice: string | null;
 }
 
-export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
+export default function AuthScreen({ onAuthenticated, demoMode, notice }: AuthScreenProps) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,21 +22,25 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const authenticate = async (request: () => Promise<UserPublic>) => {
     setError(null);
     setIsSubmitting(true);
     try {
-      const user =
-        mode === "login"
-          ? await api.login({ email, password })
-          : await api.signup({ email, password, display_name: displayName });
-      onAuthenticated(user);
+      onAuthenticated(await request());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void authenticate(() =>
+      mode === "login"
+        ? api.login({ email, password })
+        : api.signup({ email, password, display_name: displayName })
+    );
   };
 
   return (
@@ -62,7 +69,29 @@ export default function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-3">
+        {notice && (
+          <p className="mt-4 text-center text-sm text-amber-700 dark:text-amber-400">{notice}</p>
+        )}
+
+        {demoMode && (
+          <div className="mt-6">
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => void authenticate(api.continueAsGuest)}
+              className="w-full rounded-xl border border-accent py-2.5 text-sm font-semibold
+                text-accent transition-colors hover:bg-accent/10 disabled:cursor-not-allowed
+                disabled:opacity-60"
+            >
+              Try it as a guest
+            </button>
+            <p className="mt-4 text-center text-xs text-muted-light dark:text-muted-dark">
+              or use an account
+            </p>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className={`${demoMode ? "mt-4" : "mt-6"} space-y-3`}>
           {mode === "signup" && (
             <input
               type="text"

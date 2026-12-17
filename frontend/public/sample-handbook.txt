@@ -1,0 +1,31 @@
+Lumen Coffee Roasters: Team Handbook
+(A fictional company, written as a sample document for DocTrace.)
+
+About us
+Lumen Coffee Roasters was founded in 2016 and runs one roastery and four cafes. The roastery employs 18 people and the cafes employ 37.
+
+Working hours
+Full-time staff work 38 hours a week. Cafe shifts are published 14 days in advance. Swapping a shift needs approval from the shift lead at least 24 hours before it starts.
+
+Leave
+Full-time staff receive 24 days of paid annual leave, plus public holidays. Up to 5 unused days carry over to the next year and expire on 31 March. Sick leave is paid for up to 10 days a year; a medical certificate is needed after 3 consecutive days.
+Roasting and quality
+
+Roasting schedule
+Beans are roasted on Mondays, Wednesdays, and Fridays. Espresso blends rest for 7 days before sale, and filter coffees rest for 4 days. Any bag unsold 45 days after roasting is donated to a local food bank.
+
+Quality checks
+Every batch is cupped by two people and needs a score of 84 or higher to ship. Batches scoring 80 to 83 are used for cold brew. Anything lower is rejected and logged with error code QC-17.
+
+Equipment
+The main roaster has a capacity of 15 kg per batch. It is cleaned weekly and serviced every 6 months. If the exhaust temperature passes 230 degrees Celsius, stop the roast and call the maintenance lead.
+Expenses and training
+
+Expenses
+Purchases under $75 need no approval. Purchases from $75 to $500 need a manager's approval, and anything above $500 needs approval from the finance lead. Claims must be submitted within 30 days with a receipt.
+
+Training
+New baristas complete a 3-week program: one week of coffee theory, one week on the machines, and one week shadowing in a cafe. Each employee has a yearly training budget of $600.
+
+Staff discount
+Employees receive 40% off beans and equipment, and free drinks during shifts.

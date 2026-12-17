@@ -103,7 +103,8 @@ pytest
 doctrace/
 ├── .env.example                 # Environment variable template
 ├── .gitignore                   # Git exclusions (.env, data/, caches)
-├── Dockerfile                   # Multi-stage CPU container for Hugging Face Spaces
+├── Dockerfile                   # Multi-stage CPU container
+├── render.yaml                  # Free demo hosting (see docs/deploy.md)
 ├── pyproject.toml               # Project & pytest/ruff metadata
 ├── requirements.txt             # Pinned lightweight CPU-only dependencies
 ├── assets/
@@ -134,4 +135,4 @@ doctrace/
 | **Document Parsing** | PyMuPDF (`fitz`) & `python-docx` |
 | **Backend API** | FastAPI + `uvicorn` (REST + Server-Sent Events) |
 | **Frontend UI** | React + Vite + TypeScript + Tailwind CSS |
-| **Hosting** | Hugging Face Spaces (Docker SDK, CPU Basic) |
+| **Hosting** | Render free plan (Docker); see [docs/deploy.md](docs/deploy.md) |

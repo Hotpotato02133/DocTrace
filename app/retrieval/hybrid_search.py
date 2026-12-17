@@ -17,7 +17,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol, Sequence
 
+import onnxruntime as ort
 from flashrank import Ranker, RerankRequest
+from flashrank.Config import model_file_map
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import Settings, settings
@@ -116,12 +118,21 @@ def reciprocal_rank_fusion(
 
 
 @lru_cache(maxsize=2)
-def _load_flashrank_model(model_name: str, cache_dir: str) -> Ranker:
+def _load_flashrank_model(model_name: str, cache_dir: str, threads: int) -> Ranker:
     """Load and cache the FlashRank ONNX cross-encoder singleton."""
     start = time.perf_counter()
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
     logger.info("Loading FlashRank ONNX reranker", extra={"model_name": model_name})
     ranker = Ranker(model_name=model_name, cache_dir=cache_dir, log_level="WARNING")
+    # FlashRank exposes no session options, so swap in a session that has them.
+    options = ort.SessionOptions()
+    options.enable_cpu_mem_arena = False  # Return memory after each batch
+    if threads:
+        options.intra_op_num_threads = threads
+        options.inter_op_num_threads = 1
+    ranker.session = ort.InferenceSession(
+        str(ranker.model_dir / model_file_map[model_name]), sess_options=options
+    )
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
     logger.info(
         "FlashRank ONNX reranker loaded",
@@ -149,7 +160,7 @@ class FlashRankReranker:
     def ranker(self) -> Ranker:
         """Lazily obtain the cached ONNX `Ranker` singleton."""
         try:
-            return _load_flashrank_model(self.model_name, self.cache_dir)
+            return _load_flashrank_model(self.model_name, self.cache_dir, settings.onnx_threads)
         except Exception as exc:
             raise RetrievalError(
                 f"Failed to initialize FlashRank model {self.model_name!r}: {exc}",
@@ -175,8 +186,14 @@ class FlashRankReranker:
 
         try:
             start = time.perf_counter()
-            request = RerankRequest(query=query, passages=passages)
-            ranked_raw = self.ranker.rerank(request)
+            # One passage at a time. The model is dynamically quantized, so within a batch
+            # each score shifts with the other passages; alone, it depends only on the query
+            # and passage. This also keeps peak memory flat.
+            ranker = self.ranker
+            ranked_raw: list[dict[str, Any]] = []
+            for passage in passages:
+                ranked_raw.extend(ranker.rerank(RerankRequest(query=query, passages=[passage])))
+            ranked_raw.sort(key=lambda item: float(item["score"]), reverse=True)
             elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
         except RetrievalError:
             raise

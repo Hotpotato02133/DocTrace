@@ -33,7 +33,9 @@ class EmbeddingProvider(Protocol):
 
 
 @lru_cache(maxsize=2)
-def _load_fastembed_model(model_name: str, cache_dir: str | None) -> TextEmbedding:
+def _load_fastembed_model(
+    model_name: str, cache_dir: str | None, threads: int | None
+) -> TextEmbedding:
     """Load and cache the FastEmbed ONNX model singleton."""
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
@@ -42,7 +44,12 @@ def _load_fastembed_model(model_name: str, cache_dir: str | None) -> TextEmbeddi
     kwargs: dict[str, str] = {}
     if cache_dir:
         kwargs["cache_dir"] = cache_dir
-    model = TextEmbedding(model_name=model_name, **kwargs)
+    model = TextEmbedding(
+        model_name=model_name,
+        threads=threads,
+        enable_cpu_mem_arena=False,  # Return memory after each batch instead of hoarding it
+        **kwargs,
+    )
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
     logger.info(
         "FastEmbed ONNX model loaded",
@@ -67,7 +74,9 @@ class FastEmbedService:
     def model(self) -> TextEmbedding:
         """Lazily obtain the cached ONNX `TextEmbedding` singleton."""
         try:
-            return _load_fastembed_model(self.model_name, self.cache_dir)
+            return _load_fastembed_model(
+                self.model_name, self.cache_dir, settings.onnx_threads or None
+            )
         except Exception as exc:
             raise RetrievalError(
                 f"Failed to initialize FastEmbed model {self.model_name!r}: {exc}",
@@ -81,7 +90,10 @@ class FastEmbedService:
         try:
             start = time.perf_counter()
             embed_fn = getattr(self.model, "passage_embed", self.model.embed)
-            vectors = [vec.tolist() for vec in embed_fn(list(texts))]
+            vectors = [
+                vec.tolist()
+                for vec in embed_fn(list(texts), batch_size=settings.embedding_batch_size)
+            ]
             elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
             logger.info(
                 "Embedded document chunks",

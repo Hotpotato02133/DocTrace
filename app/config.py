@@ -73,6 +73,23 @@ class Settings(BaseSettings):
         description="FlashRank ONNX cross-encoder reranker model name.",
     )
 
+    embedding_batch_size: int = Field(
+        default=4,
+        ge=1,
+        le=256,
+        description="Chunks embedded at once. Memory grows with this; speed barely changes.",
+    )
+    onnx_threads: int = Field(
+        default=0,
+        ge=0,
+        le=64,
+        description=(
+            "Threads per ONNX model (0 = one per core). Set to 1 in containers with a CPU "
+            "quota: ONNX Runtime counts the host's cores, and the surplus threads fight over "
+            "the quota, making inference several times slower."
+        ),
+    )
+
     # --- Chunking & Hybrid Retrieval ---
     chunk_size: int = Field(
         default=800,
@@ -128,6 +145,14 @@ class Settings(BaseSettings):
         le=2000,
         description="Maximum allowed page count per PDF upload.",
     )
+    max_chunks_per_document: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Longest document accepted, in chunks (0 = unlimited). File size says little about "
+            "text length, and indexing time grows with text, so slow hosts should set this."
+        ),
+    )
     rate_limit_queries_per_minute: int = Field(
         default=10,
         ge=1,
@@ -152,6 +177,20 @@ class Settings(BaseSettings):
         ge=1,
         le=600,
         description="Maximum login + signup attempts per client IP address per minute.",
+    )
+
+    # --- Public Demo ---
+    demo_mode: bool = Field(
+        default=False,
+        description="Allow one-click guest accounts and show the 'demo data resets' notice.",
+    )
+    daily_query_limit: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "Questions allowed per 24 hours across all users, protecting a shared Gemini "
+            "quota (0 = unlimited). Counted in memory, so a restart resets it."
+        ),
     )
 
     # --- Local Storage Paths ---

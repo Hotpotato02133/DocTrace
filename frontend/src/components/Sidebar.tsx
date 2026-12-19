@@ -181,7 +181,7 @@ export default function Sidebar({
                 hover:border-accent/60 hover:bg-ground"
             >
               <Plus size={14} strokeWidth={2} />
-              <span>New thread</span>
+              <span>New chat</span>
             </button>
           </div>
 
@@ -308,7 +308,7 @@ export default function Sidebar({
           {/* Conversations list */}
           <div className="scroller min-h-0 flex-1 overflow-y-auto px-3 py-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[12px] font-medium text-muted">Conversations</span>
+              <span className="text-[12px] font-medium text-muted">Chats</span>
               <span className="font-mono text-[11px] text-muted tabular-nums">
                 {conversations.length}
               </span>
@@ -438,8 +438,8 @@ function CollapsedRail({
       <button
         type="button"
         onClick={onNewChat}
-        aria-label="New thread"
-        title="New thread"
+        aria-label="New chat"
+        title="New chat"
         className="mt-1 inline-flex h-8 w-8 items-center justify-center rounded border
           border-border bg-raised text-ink transition-colors hover:border-accent/60"
       >
@@ -461,7 +461,7 @@ function CollapsedRail({
         }
       />
       <RailButton
-        label={`Conversations (${conversationCount})`}
+        label={`Chats (${conversationCount})`}
         onClick={onExpand}
         count={conversationCount}
         icon={<MessageSquare size={16} />}

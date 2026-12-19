@@ -270,6 +270,10 @@ export default function App() {
         <main className="min-h-0 flex-1">
           <ChatView
             key={activeConversationId}
+            conversationTitle={
+              conversations.find((c) => c.conversation_id === activeConversationId)?.title ??
+              "New chat"
+            }
             messages={visibleMessages}
             streamingText={isActiveStreaming ? streamingText : null}
             isStreaming={pendingTurn !== null}

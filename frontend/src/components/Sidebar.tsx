@@ -10,7 +10,7 @@ import {
   Plus,
   Sun,
   Trash2,
-  UploadCloud,
+  Upload,
   X,
 } from "lucide-react";
 import type {
@@ -39,12 +39,8 @@ interface SidebarProps {
   onNewChat: () => void;
   onSelectConversation: (id: string) => void;
   onDeleteConversation: (id: string) => void;
-  /** Desktop-only icon rail. Only applies at `md` and up: the phone drawer
-   *  always shows the full panel, whatever this flag says. */
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  /** Mobile slide-in drawer visibility; irrelevant at `md` and above, where
-   *  the sidebar is always part of the static layout. */
   mobileOpen: boolean;
   onCloseMobile: () => void;
   user: UserPublic;
@@ -93,7 +89,7 @@ export default function Sidebar({
       );
       const duplicates = items.filter((item) => item.status === "duplicate");
       if (duplicates.length > 0) {
-        setUploadNotice(`Already uploaded: ${duplicates.map((d) => d.filename).join(", ")}`);
+        setUploadNotice(`Already indexed: ${duplicates.map((d) => d.filename).join(", ")}`);
       }
     } catch (err) {
       setUploadErrors([err instanceof Error ? err.message : "Upload failed. Please try again."]);
@@ -103,7 +99,6 @@ export default function Sidebar({
   };
 
   const toggleDocScope = (docId: string) => {
-    // A null scope means "every document", so start from the full list.
     const current = docScope ?? documents.map((doc) => doc.doc_id);
     const next = current.includes(docId)
       ? current.filter((id) => id !== docId)
@@ -118,18 +113,17 @@ export default function Sidebar({
         <div
           onClick={onCloseMobile}
           aria-hidden="true"
-          className="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 z-30 bg-black/50 md:hidden"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex h-full w-[85vw] max-w-[320px] flex-col
-          border-r border-border-light bg-card-light shadow-2xl transition-transform
-          duration-300 ease-out dark:border-border-dark dark:bg-card-dark
-          md:static md:z-auto md:translate-x-0 md:overflow-hidden md:shadow-none
-          md:transition-[width] md:duration-200
+        className={`fixed inset-y-0 left-0 z-40 flex h-full w-[85vw] max-w-[300px] flex-col
+          border-r border-border bg-surface transition-transform duration-200 ease-out
+          md:static md:z-auto md:translate-x-0 md:overflow-hidden
+          md:transition-[width] md:duration-150
           ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
-          ${collapsed ? "md:w-16" : "md:w-72"}`}
+          ${collapsed ? "md:w-[54px]" : "md:w-64"}`}
       >
         {collapsed && (
           <CollapsedRail
@@ -145,58 +139,61 @@ export default function Sidebar({
           />
         )}
 
-        {/* The full panel. Its fixed minimum width keeps text from wrapping
-            while the aside animates open. */}
         <div
-          className={`h-full min-h-0 flex-col md:min-w-[18rem]
+          className={`h-full min-h-0 flex-col md:min-w-[16rem]
             ${collapsed ? "flex md:hidden" : "flex"}`}
         >
-          <div className="flex items-center gap-1 px-3 py-3">
+          {/* Top brand bar */}
+          <div className="flex h-12 shrink-0 items-center justify-between border-b border-rule px-3">
             <img
               src={darkMode ? "/logo_dark.png" : "/logo_light.png"}
               alt="DocTrace"
-              className="h-7"
+              className="h-5"
             />
-            <div className="ml-auto flex items-center gap-1">
+            <div className="flex items-center gap-0.5">
               <IconButton
-                label="Toggle dark mode"
+                label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
                 onClick={onToggleDark}
-                icon={darkMode ? <Sun size={17} /> : <Moon size={17} />}
+                icon={darkMode ? <Sun size={15} /> : <Moon size={15} />}
               />
               <IconButton
                 label="Collapse sidebar"
                 onClick={onToggleCollapsed}
                 className="hidden md:inline-flex"
-                icon={<PanelLeftClose size={17} />}
+                icon={<PanelLeftClose size={15} />}
               />
               <IconButton
                 label="Close menu"
                 onClick={onCloseMobile}
                 className="md:hidden"
-                icon={<X size={18} />}
+                icon={<X size={16} />}
               />
             </div>
           </div>
 
-          <div className="px-3">
+          {/* Primary action */}
+          <div className="border-b border-rule p-3">
             <button
               type="button"
               onClick={onNewChat}
-              title="New chat"
-              className={`flex w-full items-center gap-2 rounded-xl border border-border-light
-                py-2.5 text-sm font-medium text-slate-700 transition-colors hover:border-accent
-                hover:bg-accent/5 hover:text-accent active:scale-[0.98] dark:border-border-dark
-                dark:text-ink-dark dark:hover:bg-accent/10 justify-center px-3`}
+              className="flex w-full items-center justify-center gap-2 rounded border border-border
+                bg-raised px-3 py-2 text-[13px] font-medium text-ink transition-colors
+                hover:border-accent/60 hover:bg-ground"
             >
-              <Plus size={16} />
-              <span>New chat</span>
+              <Plus size={14} strokeWidth={2} />
+              <span>New thread</span>
             </button>
           </div>
 
-          <div className="mt-5 px-3">
-            <SectionLabel icon={<UploadCloud size={12} />}>
-              Sources ({documents.length})
-            </SectionLabel>
+          {/* Sources section */}
+          <div className="border-b border-rule px-3 py-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[12px] font-medium text-muted">Sources</span>
+              <span className="font-mono text-[11px] text-muted tabular-nums">
+                {documents.length}
+              </span>
+            </div>
+
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -212,20 +209,24 @@ export default function Sidebar({
                 if (!isUploading) fileInputRef.current?.click();
               }}
               aria-busy={isUploading}
-              className={`flex flex-col items-center gap-1 rounded-xl border
-                border-dashed px-3 py-4 text-center text-xs transition-colors
+              className={`flex items-center gap-2.5 rounded border border-dashed px-3 py-2.5
+                text-[12px] transition-colors
                 ${isUploading ? "cursor-progress" : "cursor-pointer"}
-                ${isDragging ? "border-accent bg-accent/5" : "border-border-light hover:border-accent/60 dark:border-border-dark"}`}
+                ${
+                  isDragging
+                    ? "border-accent bg-accent/10 text-ink"
+                    : "border-border bg-ground/50 text-muted hover:border-muted hover:text-ink"
+                }`}
             >
               {isUploading ? (
-                <Loader2 size={20} className="animate-spin text-accent" />
+                <Loader2 size={15} className="shrink-0 animate-spin text-accent" />
               ) : (
-                <UploadCloud size={20} className="text-muted-light dark:text-muted-dark" />
+                <Upload size={15} className="shrink-0" />
               )}
-              <span className="text-muted-light dark:text-muted-dark" aria-live="polite">
+              <span className="min-w-0 flex-1 truncate" aria-live="polite">
                 {isUploading
-                  ? `Uploading and indexing ${uploadingCount} file(s)...`
-                  : "Drop .pdf, .docx, .txt, .md or click to upload"}
+                  ? `Indexing ${uploadingCount} file(s)...`
+                  : "Upload .pdf, .docx, .txt, .md"}
               </span>
               <input
                 ref={fileInputRef}
@@ -241,120 +242,136 @@ export default function Sidebar({
             </div>
 
             {uploadNotice && (
-              <p className="mt-2 text-xs text-muted-light dark:text-muted-dark">{uploadNotice}</p>
+              <p className="mt-2 text-[12px] text-muted">{uploadNotice}</p>
             )}
             {uploadErrors.length > 0 && (
               <div className="mt-2 space-y-1">
                 {uploadErrors.map((msg, idx) => (
-                  <p key={idx} className="text-xs text-red-500">
+                  <p key={idx} className="text-[12px] text-danger">
                     {msg}
                   </p>
                 ))}
               </div>
             )}
 
-            <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto scrollbar-thin">
-              {documents.map((doc) => {
-                const checked = !docScope || docScope.includes(doc.doc_id);
-                return (
-                  <div
-                    key={doc.doc_id}
-                    className="flex items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5
-                      transition-colors dark:bg-elevated-dark"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleDocScope(doc.doc_id)}
-                      className="accent-indigo-500"
-                    />
-                    <FileText size={14} className="shrink-0 text-muted-light dark:text-muted-dark" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-semibold">{doc.filename}</div>
-                      <div className="text-[0.7rem] text-muted-light dark:text-muted-dark">
-                        {doc.page_count} page(s) · {formatFileSize(doc.size_bytes)}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteDocument(doc.doc_id)}
-                      aria-label={`Delete ${doc.filename}`}
-                      className="shrink-0 text-muted-light hover:text-red-500 dark:text-muted-dark"
+            {documents.length > 0 && (
+              <div className="scroller mt-2.5 max-h-52 divide-y divide-rule overflow-y-auto">
+                {documents.map((doc) => {
+                  const checked = !docScope || docScope.includes(doc.doc_id);
+                  return (
+                    <div
+                      key={doc.doc_id}
+                      className="group flex items-center gap-2 py-2 transition-colors"
                     >
-                      <X size={14} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleDocScope(doc.doc_id)}
+                        aria-label={`Include ${doc.filename} in search scope`}
+                        className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded-sm"
+                      />
+                      <FileText size={13} className="shrink-0 text-muted" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[12px] font-medium text-ink">
+                          {doc.filename}
+                        </div>
+                        <div className="font-mono text-[11px] text-muted tabular-nums">
+                          {doc.page_count}p · {formatFileSize(doc.size_bytes)}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteDocument(doc.doc_id)}
+                        aria-label={`Delete ${doc.filename}`}
+                        className="shrink-0 rounded p-1 text-muted opacity-0 transition-opacity
+                          hover:text-danger group-hover:opacity-100 focus:opacity-100"
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {docScope && (
               <button
                 type="button"
                 onClick={() => onDocScopeChange(null)}
-                className="mt-1 text-xs font-medium text-accent hover:underline"
+                className="mt-2 font-mono text-[11px] text-accent hover:underline"
               >
-                Clear scope ({docScope.length} selected)
+                Reset scope ({docScope.length}/{documents.length})
               </button>
             )}
           </div>
 
-          <div
-            className="mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-4 scrollbar-thin"
-          >
-            <SectionLabel icon={<MessageSquare size={12} />}>Chats</SectionLabel>
-            <div className="space-y-1">
-              {conversations.map((conv) => (
-                <div
-                  key={conv.conversation_id}
-                  className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm
-                    transition-colors
-                    ${
-                      conv.conversation_id === activeConversationId
-                        ? "bg-accent/10 text-accent"
-                        : "text-slate-700 hover:bg-slate-100 dark:text-ink-dark dark:hover:bg-elevated-dark"
-                    }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectConversation(conv.conversation_id)}
-                    className="min-w-0 flex-1 truncate text-left"
+          {/* Conversations list */}
+          <div className="scroller min-h-0 flex-1 overflow-y-auto px-3 py-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[12px] font-medium text-muted">Conversations</span>
+              <span className="font-mono text-[11px] text-muted tabular-nums">
+                {conversations.length}
+              </span>
+            </div>
+
+            <div className="space-y-0.5">
+              {conversations.map((conv) => {
+                const isActive = conv.conversation_id === activeConversationId;
+                return (
+                  <div
+                    key={conv.conversation_id}
+                    className={`group flex items-center gap-1 border-l-2 py-1.5 pl-2.5 pr-1.5
+                      text-[13px] transition-colors
+                      ${
+                        isActive
+                          ? "border-accent bg-raised font-medium text-ink"
+                          : "border-transparent text-muted hover:bg-raised/60 hover:text-ink"
+                      }`}
                   >
-                    {conv.title}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteConversation(conv.conversation_id)}
-                    aria-label="Delete conversation"
-                    className="shrink-0 text-muted-light opacity-0 hover:text-red-500
-                      group-hover:opacity-100 dark:text-muted-dark"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
+                    <button
+                      type="button"
+                      onClick={() => onSelectConversation(conv.conversation_id)}
+                      className="min-w-0 flex-1 truncate text-left"
+                    >
+                      {conv.title}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteConversation(conv.conversation_id)}
+                      aria-label="Delete conversation"
+                      className="shrink-0 rounded p-1 text-muted opacity-0 transition-opacity
+                        hover:text-danger group-hover:opacity-100 focus:opacity-100"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })}
               {conversations.length === 0 && (
-                <p className="px-1 text-xs text-muted-light dark:text-muted-dark">
+                <p className="py-1 text-[12px] text-muted">
                   No conversations yet.
                 </p>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 border-t border-border-light px-3 py-2.5
-            dark:border-border-dark">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full
-              bg-accent/10 text-sm font-semibold text-accent">
+          {/* Account footer */}
+          <div className="flex items-center gap-2.5 border-t border-rule px-3 py-2.5">
+            <div
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded border
+                border-border bg-raised font-mono text-[12px] font-medium text-ink"
+            >
               {user.display_name.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium dark:text-ink-dark">
+              <div className="truncate text-[12px] font-medium text-ink">
                 {user.display_name}
               </div>
-              <div className="truncate text-xs text-muted-light dark:text-muted-dark">
+              <div className="truncate font-mono text-[11px] text-muted">
                 {user.email}
               </div>
             </div>
-            <IconButton label="Log out" onClick={onLogout} icon={<LogOut size={16} />} />
+            <IconButton label="Log out" onClick={onLogout} icon={<LogOut size={15} />} />
           </div>
         </div>
       </aside>
@@ -379,18 +396,14 @@ function IconButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`inline-flex rounded-full p-2 text-slate-500 transition-colors
-        hover:bg-slate-100 active:scale-95 dark:text-muted-dark dark:hover:bg-elevated-dark
-        ${className}`}
+      className={`inline-flex rounded p-1.5 text-muted transition-colors hover:bg-raised
+        hover:text-ink ${className}`}
     >
       {icon}
     </button>
   );
 }
 
-/** What the sidebar shows on desktop when collapsed: a narrow column of
- *  icons. Actions come first, account controls sit at the bottom, and the
- *  sections that need room (sources, chats) open the full panel. */
 function CollapsedRail({
   darkMode,
   onToggleDark,
@@ -415,63 +428,61 @@ function CollapsedRail({
   return (
     <nav
       aria-label="Sidebar"
-      className="hidden h-full w-16 flex-col items-center gap-1 py-3 md:flex"
+      className="hidden h-full w-[54px] flex-col items-center gap-1 py-2.5 md:flex"
     >
       <IconButton
         label="Expand sidebar"
         onClick={onExpand}
-        icon={<PanelLeftOpen size={18} />}
+        icon={<PanelLeftOpen size={16} />}
       />
       <button
         type="button"
         onClick={onNewChat}
-        aria-label="New chat"
-        title="New chat"
-        className="mt-2 inline-flex h-10 w-10 items-center justify-center rounded-xl border
-          border-border-light text-slate-700 transition-colors hover:border-accent
-          hover:bg-accent/5 hover:text-accent active:scale-95 dark:border-border-dark
-          dark:text-ink-dark dark:hover:bg-accent/10"
+        aria-label="New thread"
+        title="New thread"
+        className="mt-1 inline-flex h-8 w-8 items-center justify-center rounded border
+          border-border bg-raised text-ink transition-colors hover:border-accent/60"
       >
-        <Plus size={18} />
+        <Plus size={15} />
       </button>
 
-      <div className="my-2 h-px w-8 bg-border-light dark:bg-border-dark" />
+      <div className="my-2 h-px w-5 bg-border" />
 
       <RailButton
-        label={isUploading ? "Uploading sources..." : `Sources (${documentCount})`}
+        label={isUploading ? "Indexing sources..." : `Sources (${documentCount})`}
         onClick={onExpand}
         count={documentCount}
         icon={
           isUploading ? (
-            <Loader2 size={18} className="animate-spin text-accent" />
+            <Loader2 size={16} className="animate-spin text-accent" />
           ) : (
-            <FileText size={18} />
+            <FileText size={16} />
           )
         }
       />
       <RailButton
-        label={`Chats (${conversationCount})`}
+        label={`Conversations (${conversationCount})`}
         onClick={onExpand}
         count={conversationCount}
-        icon={<MessageSquare size={18} />}
+        icon={<MessageSquare size={16} />}
       />
 
       <div className="mt-auto flex flex-col items-center gap-1">
         <IconButton
           label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
           onClick={onToggleDark}
-          icon={darkMode ? <Sun size={18} /> : <Moon size={18} />}
+          icon={darkMode ? <Sun size={16} /> : <Moon size={16} />}
         />
-        <div className="my-1 h-px w-8 bg-border-light dark:bg-border-dark" />
+        <div className="my-1 h-px w-5 bg-border" />
         <div
           title={`${user.display_name}\n${user.email}`}
           aria-label={`Signed in as ${user.display_name}`}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-accent/10
-            text-sm font-semibold text-accent"
+          className="flex h-7 w-7 items-center justify-center rounded border border-border
+            bg-raised font-mono text-[12px] font-medium text-ink"
         >
           {user.display_name.charAt(0).toUpperCase()}
         </div>
-        <IconButton label="Log out" onClick={onLogout} icon={<LogOut size={17} />} />
+        <IconButton label="Log out" onClick={onLogout} icon={<LogOut size={15} />} />
       </div>
     </nav>
   );
@@ -494,36 +505,20 @@ function RailButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl
-        text-slate-500 transition-colors hover:bg-slate-100 hover:text-accent active:scale-95
-        dark:text-muted-dark dark:hover:bg-elevated-dark"
+      className="relative inline-flex h-9 w-9 items-center justify-center rounded text-muted
+        transition-colors hover:bg-raised hover:text-ink"
     >
       {icon}
       {count > 0 && (
         <span
           aria-hidden="true"
-          className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center
-            rounded-full bg-accent px-1 text-[0.6rem] font-semibold leading-none text-white"
+          className="absolute right-0.5 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center
+            rounded-sm bg-accent px-1 font-mono text-[9px] font-semibold leading-none text-white
+            tabular-nums"
         >
           {count > 99 ? "99+" : count}
         </span>
       )}
     </button>
-  );
-}
-
-function SectionLabel({
-  children,
-  icon,
-}: {
-  children: React.ReactNode;
-  icon?: React.ReactNode;
-}) {
-  return (
-    <div className="mb-1.5 ml-0.5 flex items-center gap-1.5 text-[0.74rem] font-semibold
-      uppercase tracking-wide text-muted-light dark:text-muted-dark">
-      {icon}
-      {children}
-    </div>
   );
 }

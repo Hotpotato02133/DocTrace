@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import AuthScreen from "./components/AuthScreen";
 import Sidebar from "./components/Sidebar";
+import LivelyBackground from "./components/LivelyBackground";
 import ChatView from "./components/ChatView";
 import { useChatStream, type PendingTurn } from "./hooks/useChatStream";
 import * as api from "./lib/api";
@@ -239,9 +240,10 @@ export default function App() {
         user={currentUser}
         onLogout={handleLogout}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-border-light bg-card-light
-          px-3 py-2.5 md:hidden dark:border-border-dark dark:bg-card-dark">
+      <div className="relative isolate flex min-w-0 flex-1 flex-col">
+        <LivelyBackground calm={visibleMessages.length > 0 || isActiveStreaming} />
+        <header className="flex items-center gap-3 border-b border-border-light/70 bg-card-light/70
+          px-3 py-2.5 backdrop-blur-xl md:hidden dark:border-border-dark/70 dark:bg-card-dark/70">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
@@ -260,9 +262,11 @@ export default function App() {
         {demoMode && (
           <p
             role="note"
-            className="border-b border-border-light bg-amber-50 px-3 py-1.5 text-center text-xs
-              text-amber-900 dark:border-border-dark dark:bg-amber-950/40 dark:text-amber-200"
+            className="flex items-center justify-center gap-2 border-b border-amber-200/60
+              bg-amber-50/70 px-3 py-1.5 text-center text-xs text-amber-900 backdrop-blur-xl
+              dark:border-amber-500/15 dark:bg-amber-950/30 dark:text-amber-200"
           >
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
             Demo: accounts, chats, and files are erased regularly, and your documents' text is sent
             to Google Gemini. Please don't upload anything private.
           </p>

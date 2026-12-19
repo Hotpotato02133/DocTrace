@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ShieldCheck } from "lucide-react";
 import type { VerifiedSource } from "../types/api";
 import { sourceKey } from "../lib/citations";
 
@@ -36,18 +36,24 @@ export default function SourcesDrawer({ sources, focus }: SourcesDrawerProps) {
   if (sources.length === 0) return null;
 
   return (
-    <div className="mt-2 rounded-lg border border-border-light dark:border-border-dark">
+    <div className="mt-3 overflow-hidden rounded-xl border border-verified/25 bg-verified/[0.04]
+      dark:border-verified/20 dark:bg-verified/[0.06]">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium
-          text-slate-700 dark:text-ink-dark"
+        aria-expanded={expanded}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium
+          text-slate-700 transition-colors hover:bg-verified/[0.06] dark:text-ink-dark"
       >
+        <ShieldCheck size={16} className="text-verified" />
         <span>Verified Sources ({sources.length})</span>
-        {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        <ChevronDown
+          size={16}
+          className={`ml-auto transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+        />
       </button>
       {expanded && (
-        <div className="space-y-2 border-t border-border-light px-3 py-2 dark:border-border-dark">
+        <div className="space-y-2 border-t border-verified/20 px-3 py-3">
           {sources.map((src, idx) => {
             const key = sourceKey(src.filename, src.page_number);
             const isHighlighted = key === focus?.key;
@@ -55,8 +61,8 @@ export default function SourcesDrawer({ sources, focus }: SourcesDrawerProps) {
               <div
                 key={src.chunk_id}
                 ref={idx === focusedIndex ? focusedCardRef : undefined}
-                className={`rounded-md border-l-[3px] border-verified bg-slate-50 p-3 text-sm
-                  transition-colors dark:bg-elevated-dark ${
+                className={`message-in rounded-lg border-l-[3px] border-verified bg-white/80 p-3
+                  text-sm shadow-sm transition-shadow dark:bg-elevated-dark/80 ${
                     isHighlighted ? "ring-2 ring-verified/60" : ""
                   }`}
               >

@@ -18,6 +18,17 @@ pinned: false
   A production-grade, $0 cloud-cost Retrieval-Augmented Generation (RAG) research assistant with hybrid local CPU search, ONNX reranking, and verified inline citations.
 </p>
 
+<p align="center">
+  <a href="https://doctrace-demo.onrender.com"><strong>▶ Try the live demo</strong></a>
+  &nbsp;·&nbsp; click <em>Try it as a guest</em>, then <em>Load a sample document</em>
+  <br />
+  <sub>Free hosting: the first visit after a quiet spell takes about a minute to wake up, and demo data is erased regularly.</sub>
+</p>
+
+<p align="center">
+  <img src="assets/demo_screenshot.png" alt="DocTrace answering a question with a verified citation and its source passage" width="800" />
+</p>
+
 ---
 
 ## Overview

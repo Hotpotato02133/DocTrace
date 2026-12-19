@@ -160,8 +160,9 @@ export default function ChatView({
     return (
       <div className="flex h-full flex-col">
         {chatHeader}
-        <div className="scroller flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8">
-          <div className="w-full max-w-2xl">
+        <div className="scroller flex flex-1 flex-col items-center overflow-y-auto px-4 py-8">
+          {/* Auto margins, not justify-center: that would cut off the top on short screens. */}
+          <div className="my-auto w-full max-w-2xl">
             <div className="mb-6 text-center">
               <h1 className="text-[26px] font-semibold tracking-tight text-ink sm:text-[28px]">
                 {hasDocuments ? "What would you like to verify?" : "Ask your documents"}

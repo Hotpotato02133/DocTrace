@@ -461,7 +461,7 @@ function CollapsedRail({
         }
       />
       <RailButton
-        label={`Conversations (${conversationCount})`}
+        label={`Chats (${conversationCount})`}
         onClick={onExpand}
         count={conversationCount}
         icon={<MessageSquare size={16} />}

@@ -1,11 +1,7 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import * as api from "../lib/api";
 import type { UserPublic } from "../types/api";
-
-// Code-split, same rationale as ChatView's use of this component: three.js
-// is sizeable and purely decorative, so it must never block the auth screen.
-const GeminiOrb = lazy(() => import("./GeminiOrb"));
 
 interface AuthScreenProps {
   onAuthenticated: (user: UserPublic) => void;
@@ -44,118 +40,153 @@ export default function AuthScreen({ onAuthenticated, demoMode, notice }: AuthSc
   };
 
   return (
-    <div className="flex h-screen w-full items-center justify-center bg-surface-light px-4
-      dark:bg-surface-dark">
-      <div className="w-full max-w-sm rounded-2xl border border-border-light bg-card-light p-8
-        shadow-xl dark:border-border-dark dark:bg-card-dark">
-        <div className="text-center">
-          <Suspense
-            fallback={
-              <div
-                className="mx-auto mb-3 rounded-full bg-gradient-to-br from-accent to-verified opacity-70"
-                style={{ width: 56, height: 56 }}
-              />
-            }
-          >
-            <GeminiOrb size={56} className="mx-auto mb-3" />
-          </Suspense>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-ink-dark">
-            {mode === "login" ? "Welcome back" : "Create your account"}
-          </h1>
-          <p className="mt-1 text-sm text-muted-light dark:text-muted-dark">
-            {mode === "login"
-              ? "Sign in to pick up your DocTrace conversations."
-              : "Your chat history stays private to your account."}
-          </p>
+    <div className="flex min-h-screen w-full items-center justify-center bg-ground px-4 py-8">
+      <div className="w-full max-w-[380px] rounded-md border border-border bg-surface p-7">
+        <div className="mb-6 flex items-center justify-between border-b border-rule pb-5">
+          <div>
+            <img
+              src="/logo_light.png"
+              alt="DocTrace"
+              className="block h-6 dark:hidden"
+            />
+            <img
+              src="/logo_dark.png"
+              alt="DocTrace"
+              className="hidden h-6 dark:block"
+            />
+          </div>
+          <span className="font-mono text-[11px] text-muted">Verifiable RAG</span>
         </div>
 
+        <h1 className="text-[20px] font-semibold tracking-tight text-ink">
+          {mode === "login" ? "Sign in to workspace" : "Create workspace account"}
+        </h1>
+        <p className="mt-1 text-[13px] text-muted">
+          {mode === "login"
+            ? "Access your indexed documents and verified conversation history."
+            : "Your documents and citation history remain private to your account."}
+        </p>
+
         {notice && (
-          <p className="mt-4 text-center text-sm text-amber-700 dark:text-amber-400">{notice}</p>
+          <div
+            role="status"
+            className="mt-4 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-[12px]
+              text-warning"
+          >
+            {notice}
+          </div>
         )}
 
         {demoMode && (
-          <div className="mt-6">
+          <div className="mt-5">
             <button
               type="button"
               disabled={isSubmitting}
               onClick={() => void authenticate(api.continueAsGuest)}
-              className="w-full rounded-xl border border-accent py-2.5 text-sm font-semibold
-                text-accent transition-colors hover:bg-accent/10 disabled:cursor-not-allowed
-                disabled:opacity-60"
+              className="w-full rounded border border-border bg-raised px-3 py-2 text-[13px]
+                font-medium text-ink transition-colors hover:border-accent/60 hover:bg-raised/80
+                disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Try it as a guest
+              Continue as guest
             </button>
-            <p className="mt-4 text-center text-xs text-muted-light dark:text-muted-dark">
-              or use an account
-            </p>
+            <div className="my-4 flex items-center gap-3">
+              <div className="h-px flex-1 bg-rule" />
+              <span className="font-mono text-[11px] text-muted">or sign in with email</span>
+              <div className="h-px flex-1 bg-rule" />
+            </div>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className={`${demoMode ? "mt-4" : "mt-6"} space-y-3`}>
+        <form onSubmit={handleSubmit} className={`${demoMode ? "mt-0" : "mt-5"} space-y-3`}>
           {mode === "signup" && (
-            <input
-              type="text"
-              required
-              minLength={1}
-              maxLength={80}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Display name"
-              autoComplete="name"
-              className="w-full rounded-xl border border-border-light bg-transparent px-3.5 py-2.5
-                text-sm outline-none transition-colors focus:border-accent dark:border-border-dark
-                dark:text-ink-dark"
-            />
+            <div>
+              <label htmlFor="auth-name" className="mb-1 block text-[12px] font-medium text-muted">
+                Display name
+              </label>
+              <input
+                id="auth-name"
+                type="text"
+                required
+                minLength={1}
+                maxLength={80}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Jane Doe"
+                autoComplete="name"
+                className="w-full rounded border border-border bg-ground px-3 py-2 text-[13px]
+                  text-ink outline-none transition-colors placeholder:text-muted/60
+                  focus:border-accent"
+              />
+            </div>
           )}
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            autoComplete="email"
-            className="w-full rounded-xl border border-border-light bg-transparent px-3.5 py-2.5
-              text-sm outline-none transition-colors focus:border-accent dark:border-border-dark
-              dark:text-ink-dark"
-          />
-          <input
-            type="password"
-            required
-            minLength={mode === "signup" ? 8 : undefined}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={mode === "signup" ? "Password (min. 8 characters)" : "Password"}
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            className="w-full rounded-xl border border-border-light bg-transparent px-3.5 py-2.5
-              text-sm outline-none transition-colors focus:border-accent dark:border-border-dark
-              dark:text-ink-dark"
-          />
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
+          <div>
+            <label htmlFor="auth-email" className="mb-1 block text-[12px] font-medium text-muted">
+              Email address
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@company.com"
+              autoComplete="email"
+              className="w-full rounded border border-border bg-ground px-3 py-2 text-[13px]
+                text-ink outline-none transition-colors placeholder:text-muted/60
+                focus:border-accent"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="auth-password" className="mb-1 block text-[12px] font-medium text-muted">
+              Password
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              required
+              minLength={mode === "signup" ? 8 : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={mode === "signup" ? "Minimum 8 characters" : "Enter password"}
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              className="w-full rounded border border-border bg-ground px-3 py-2 text-[13px]
+                text-ink outline-none transition-colors placeholder:text-muted/60
+                focus:border-accent"
+            />
+          </div>
+
+          {error && (
+            <p role="alert" className="text-[12px] text-danger">
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-2.5
-              text-sm font-semibold text-white transition-colors hover:bg-accent-hover
-              disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-1 flex w-full items-center justify-center gap-2 rounded bg-ink py-2
+              text-[13px] font-semibold text-surface transition-opacity hover:opacity-90
+              disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isSubmitting && <Loader2 size={16} className="animate-spin" />}
+            {isSubmitting && <Loader2 size={14} className="animate-spin" />}
             {mode === "login" ? "Sign in" : "Create account"}
           </button>
         </form>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMode((m) => (m === "login" ? "signup" : "login"));
-            setError(null);
-          }}
-          className="mt-4 w-full text-center text-sm text-muted-light hover:text-accent
-            dark:text-muted-dark"
-        >
-          {mode === "login" ? "New to DocTrace? Create an account" : "Already have an account? Sign in"}
-        </button>
+        <div className="mt-5 border-t border-rule pt-4 text-center">
+          <button
+            type="button"
+            onClick={() => {
+              setMode((m) => (m === "login" ? "signup" : "login"));
+              setError(null);
+            }}
+            className="text-[12px] text-muted transition-colors hover:text-ink"
+          >
+            {mode === "login" ? "Need an account? Create one" : "Already have an account? Sign in"}
+          </button>
+        </div>
       </div>
     </div>
   );

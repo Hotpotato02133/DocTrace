@@ -5,20 +5,26 @@ export default {
   darkMode: "class",
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Public Sans"', "Inter", "system-ui", "sans-serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+      },
       colors: {
-        surface: { light: "#F8FAFC", dark: "#131314" },
-        card: { light: "#FFFFFF", dark: "#1e1f20" },
-        // Secondary elevated surface: hover states, list rows, message
-        // bubbles — Gemini's dark UI layers a slightly lighter neutral gray
-        // over its near-black base rather than reusing the card color.
-        elevated: { light: "#F1F5F9", dark: "#282a2c" },
-        border: { light: "#E2E8F0", dark: "#3c4043" },
-        muted: { light: "#475569", dark: "#9aa0a6" },
-        // Primary readable text in dark mode — a soft light gray, not pure
-        // white, matching Google's Material dark-theme text token.
-        ink: { light: "#0F172A", dark: "#e8eaed" },
-        accent: { DEFAULT: "#6366F1", hover: "#4F46E5" },
-        verified: "#10B981",
+        ground: "rgb(var(--ground) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        raised: "rgb(var(--raised) / <alpha-value>)",
+        border: "rgb(var(--border) / <alpha-value>)",
+        rule: "rgb(var(--rule) / <alpha-value>)",
+        control: "rgb(var(--control) / <alpha-value>)",
+        ink: "rgb(var(--text) / <alpha-value>)",
+        muted: "rgb(var(--muted) / <alpha-value>)",
+        accent: {
+          DEFAULT: "rgb(var(--accent) / <alpha-value>)",
+          hover: "rgb(var(--accent-hover) / <alpha-value>)",
+        },
+        verified: "rgb(var(--positive) / <alpha-value>)",
+        danger: "rgb(var(--negative) / <alpha-value>)",
+        warning: "rgb(var(--warning) / <alpha-value>)",
       },
     },
   },

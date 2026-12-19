@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Menu } from "lucide-react";
 import AuthScreen from "./components/AuthScreen";
 import Sidebar from "./components/Sidebar";
-import LivelyBackground from "./components/LivelyBackground";
 import ChatView from "./components/ChatView";
 import { useChatStream, type PendingTurn } from "./hooks/useChatStream";
 import * as api from "./lib/api";
@@ -209,7 +208,7 @@ export default function App() {
   };
 
   if (!authChecked) {
-    return <div className="h-screen w-full bg-surface-light dark:bg-surface-dark" />;
+    return <div className="h-screen w-full bg-ground" />;
   }
 
   if (!currentUser) {
@@ -240,35 +239,32 @@ export default function App() {
         user={currentUser}
         onLogout={handleLogout}
       />
-      <div className="relative isolate flex min-w-0 flex-1 flex-col">
-        <LivelyBackground calm={visibleMessages.length > 0 || isActiveStreaming} />
-        <header className="flex items-center gap-3 border-b border-border-light/70 bg-card-light/70
-          px-3 py-2.5 backdrop-blur-xl md:hidden dark:border-border-dark/70 dark:bg-card-dark/70">
+      <div className="relative flex min-w-0 flex-1 flex-col bg-ground">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-surface
+          px-3 md:hidden">
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Open menu"
-            className="rounded-full p-2 text-slate-500 hover:bg-slate-100 active:scale-95
-              dark:text-muted-dark dark:hover:bg-elevated-dark"
+            className="rounded p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink"
           >
-            <Menu size={20} />
+            <Menu size={18} />
           </button>
           <img
             src={darkMode ? "/logo_dark.png" : "/logo_light.png"}
             alt="DocTrace"
-            className="h-6"
+            className="h-5"
           />
         </header>
         {demoMode && (
           <p
             role="note"
-            className="flex items-center justify-center gap-2 border-b border-amber-200/60
-              bg-amber-50/70 px-3 py-1.5 text-center text-xs text-amber-900 backdrop-blur-xl
-              dark:border-amber-500/15 dark:bg-amber-950/30 dark:text-amber-200"
+            className="flex items-center justify-center gap-2 border-b border-border
+              bg-surface px-3 py-1.5 text-center text-[12px] text-warning"
           >
-            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
-            Demo: accounts, chats, and files are erased regularly, and your documents' text is sent
-            to Google Gemini. Please don't upload anything private.
+            <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
+            Demo mode: accounts, chats, and files are erased regularly, and document text is sent
+            to Google Gemini. Do not upload private files.
           </p>
         )}
         <main className="min-h-0 flex-1">
@@ -278,6 +274,9 @@ export default function App() {
             streamingText={isActiveStreaming ? streamingText : null}
             isStreaming={pendingTurn !== null}
             hasDocuments={documents.length > 0}
+            documentCount={documents.length}
+            totalPages={documents.reduce((sum, d) => sum + d.page_count, 0)}
+            scopedCount={docScope ? docScope.length : null}
             onSend={handleSend}
             onLoadSample={handleLoadSample}
           />

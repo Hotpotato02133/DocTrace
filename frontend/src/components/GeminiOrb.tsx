@@ -35,7 +35,9 @@ function OrbCanvas({ size, className }: { size: number; className: string }) {
       <Canvas
         dpr={[1, 1.5]}
         gl={{ antialias: true, alpha: true }}
-        camera={{ position: [0, 0, 2.4], fov: 45 }}
+        // The blob reaches ~1.45 units from its centre once distorted; at
+        // z=4 a 45° camera sees ±1.66, so the edges never get cut off.
+        camera={{ position: [0, 0, 4], fov: 45 }}
       >
         <ambientLight intensity={0.7} />
         <directionalLight position={[2, 2, 2]} intensity={1.1} color="#ffffff" />

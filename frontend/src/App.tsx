@@ -60,7 +60,13 @@ export default function App() {
   // collapse. Kept separate: collapsing on desktop never affects mobile,
   // since only a `md:`-visible button can ever flip `sidebarCollapsed`.
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem("doctrace-sidebar") === "collapsed"
+  );
+
+  useEffect(() => {
+    localStorage.setItem("doctrace-sidebar", sidebarCollapsed ? "collapsed" : "expanded");
+  }, [sidebarCollapsed]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);

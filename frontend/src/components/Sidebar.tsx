@@ -283,8 +283,8 @@ export default function Sidebar({
                         type="button"
                         onClick={() => onDeleteDocument(doc.doc_id)}
                         aria-label={`Delete ${doc.filename}`}
-                        className="shrink-0 rounded p-1 text-muted opacity-0 transition-opacity
-                          hover:text-danger group-hover:opacity-100 focus:opacity-100"
+                        className="shrink-0 rounded p-1 text-muted transition-opacity
+                          hover:text-danger focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                       >
                         <X size={13} />
                       </button>
@@ -339,8 +339,8 @@ export default function Sidebar({
                       type="button"
                       onClick={() => onDeleteConversation(conv.conversation_id)}
                       aria-label="Delete conversation"
-                      className="shrink-0 rounded p-1 text-muted opacity-0 transition-opacity
-                        hover:text-danger group-hover:opacity-100 focus:opacity-100"
+                      className="shrink-0 rounded p-1 text-muted transition-opacity
+                        hover:text-danger focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
                     >
                       <Trash2 size={13} />
                     </button>

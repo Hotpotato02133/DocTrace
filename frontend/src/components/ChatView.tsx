@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp,
   CalendarClock,
@@ -14,9 +14,6 @@ import type { ChatMessage } from "../types/api";
 import { AnswerMarkdown, sourceKey } from "../lib/citations";
 import SourcesDrawer, { type CitationFocus } from "./SourcesDrawer";
 
-// Code-split: three.js + react-three-fiber are sizeable and purely
-// decorative, so they must never block the initial chat UI from loading.
-const GeminiOrb = lazy(() => import("./GeminiOrb"));
 
 const SUGGESTED_PROMPTS: { label: string; prompt: string; icon: ReactNode }[] = [
   {
@@ -229,26 +226,6 @@ function TypingIndicator() {
 function EmptyStateHeader({ hasDocuments }: { hasDocuments: boolean }) {
   return (
     <div className="text-center">
-      <div className="fade-up relative mx-auto mb-6 h-24 w-24">
-        <div className="orb-halo" />
-        <Suspense
-          fallback={
-            <div className="relative h-24 w-24 rounded-full bg-gradient-to-br from-accent to-verified" />
-          }
-        >
-          <GeminiOrb size={96} className="relative" />
-        </Suspense>
-      </div>
-
-      <div
-        className="fade-up glass mx-auto mb-4 inline-flex items-center gap-2 rounded-full px-3 py-1
-          text-xs font-medium text-slate-600 dark:text-ink-dark"
-        style={{ animationDelay: "60ms" }}
-      >
-        <span className="live-dot h-2 w-2 rounded-full bg-verified" />
-        Hybrid search · ONNX reranking · Verified citations
-      </div>
-
       <h1
         className="fade-up text-shimmer text-4xl font-extrabold tracking-tight sm:text-5xl"
         style={{ animationDelay: "120ms" }}

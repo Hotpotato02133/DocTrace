@@ -298,30 +298,6 @@ body {
   box-shadow: 0 6px 18px -6px rgb(99 102 241 / 0.7);
 }
 
-/* Rotating halo behind the orb on the welcome screen. */
-.orb-halo {
-  position: absolute;
-  inset: -18px;
-  border-radius: 9999px;
-  background: conic-gradient(from 0deg, #6366f1, #10b981, #06b6d4, #8b5cf6, #6366f1);
-  filter: blur(22px);
-  opacity: 0.45;
-  animation: spin 9s linear infinite;
-}
-
-.live-dot {
-  position: relative;
-}
-
-.live-dot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  background: inherit;
-  animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
 .fade-up {
   opacity: 0;
   animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -334,14 +310,6 @@ body {
 
 @keyframes shimmer {
   to { background-position: 300% 0; }
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes ping {
-  75%, 100% { transform: scale(2.4); opacity: 0; }
 }
 
 @keyframes fade-up {
@@ -361,8 +329,6 @@ body {
   .lively-aurora,
   .text-shimmer,
   .composer-ring:focus-within,
-  .orb-halo,
-  .live-dot::after,
   .typing-dot {
     animation: none;
   }

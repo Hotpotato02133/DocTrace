@@ -52,6 +52,7 @@ frontend/.vite/
 
 # Claude Code personal/local settings
 .claude/settings.local.json
+.taste-skill/
 
 # IDEs & OS
 .vscode/
